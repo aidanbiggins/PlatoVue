@@ -1,0 +1,201 @@
+/* ==========================================================================
+   PlatoVue landing and public pages: the app's own design system.
+   Every colour is an app token from src/index.css (both themes; dark is the
+   default, as in the app), every surface an app primitive (.glass-panel,
+   .brand-action). The frames hold the app's real screens (DemoFrame); this
+   sheet only sets the page around them. Nothing here declares a colour.
+   ========================================================================== */
+
+/* Arial, resized to Inter's measure: Inter loads from Google Fonts with swap,
+   and the system face set the headline a line shorter on phones, so the swap
+   moved the page. Measured in Chromium: Inter runs 1.065 of Arial's width;
+   ascent 0.97, descent 0.24 (overrides divided by size-adjust). */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 106.5%;
+  ascent-override: 91%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+
+.lp {
+  --lp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: Inter, 'Inter Fallback', system-ui, -apple-system, sans-serif;
+  font-feature-settings: "rlig" 1, "calt" 1;
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+@media (min-width: 1024px) { .lp { font-size: 18px; } }
+html:has(.lp) { scroll-padding-top: calc(64px + 16px); }
+
+.lp ::selection { background: hsl(var(--brand) / 0.28); }
+
+/* Every control: the app's focus ring (ring-2 ring-ring/50), drawn as an
+   outline so it also shows on the page's own elements. Controls drawn with
+   the app's class strings carry that ring themselves. */
+.lp :where(a, button, [tabindex], input, summary):focus-visible:not([class*='focus-visible:ring']) {
+  outline: 2px solid hsl(var(--ring) / 0.5);
+  outline-offset: 2px;
+}
+
+.lp-container { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: 20px; }
+@media (min-width: 768px) { .lp-container { padding-inline: 32px; } }
+
+/* ---------- Type: Inter, semibold, tracking-tight (HeadingsV2) ---------- */
+.lp-h1 {
+  font-weight: 600;
+  font-size: clamp(2.25rem, 1.35rem + 3.1vw, 3.75rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  margin: 0;
+}
+.lp-h2 {
+  font-weight: 600;
+  font-size: clamp(1.75rem, 1.35rem + 1.2vw, 2.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  margin: 0;
+}
+.lp-h2 em { font-style: normal; color: hsl(var(--muted-foreground)); }
+.lp-body { max-width: 60ch; text-wrap: pretty; }
+.lp-caption { font-size: 13px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+/* The app's link button (BUTTON.link): primary text, underline on hover, 44px tall. */
+.lp-link {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: hsl(var(--primary)); font-weight: 500;
+  text-decoration: none; text-underline-offset: 2px;
+}
+.lp-link:hover { text-decoration: underline; }
+.lp-skip {
+  position: absolute; left: 16px; top: -100px; z-index: 300;
+  padding: 0.75rem 1rem; border-radius: var(--radius); text-decoration: none;
+  background: hsl(var(--background)); color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border)); box-shadow: var(--glass-shadow-elevated);
+}
+.lp-skip:focus { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+
+/* ---------- Frames: the app's screens, at the app's own type size ---------- */
+.lp-demo {
+  font-size: 1rem;
+  line-height: 1.5;
+  min-height: var(--lp-frame-h, 480px);
+}
+@media (min-width: 768px) { .lp-demo { min-height: var(--lp-frame-h-md, 560px); } }
+@media (min-width: 1280px) { .lp-demo { min-height: var(--lp-frame-h-xl, 560px); } }
+/* The frame keeps its reserved height; the skeleton fills it without adding the body's padding. */
+.lp-demo { position: relative; }
+
+/* A collapsed list (Reveal): clipped, never scrollable, so focus inside it cannot scroll it. */
+.lp-clip { overflow: hidden; }
+@supports (overflow: clip) { .lp-clip { overflow: clip; } }
+
+/* On the narrowest phones the mark stands alone, so Sign in and the sign-up keep their room;
+   the link keeps a 44px square to tap. */
+@media (max-width: 379px) {
+  .lp-nav-logo { min-width: 44px; justify-content: center; }
+  .lp-nav-logo .logo-hero > span { display: none; }
+}
+
+/* The app main column's gold wash (.app-workspace), once, behind the hero's frame. */
+.lp-hero-glow {
+  position: absolute; inset: -120px 0 auto; height: 520px; pointer-events: none;
+  background-image: radial-gradient(ellipse 60% 70% at 50% 30%, hsl(var(--brand) / 0.08), transparent 70%);
+}
+
+/* The closing band: the sidebar's amber glow over the page. */
+.lp-glow {
+  background-image:
+    radial-gradient(ellipse 70% 90% at 0% 100%, hsl(var(--sidebar-glow)), transparent 70%),
+    radial-gradient(ellipse 50% 70% at 100% 0%, hsl(var(--sidebar-glow-secondary)), transparent 70%);
+}
+
+/* ---------- Motion: one fade-up per frame, never under reduced motion ---------- */
+.lp-rise-wait { opacity: 0; transform: translateY(16px); }
+/* Backwards, not both: a finished rise that kept filling stayed a composited
+   layer for good, one frame-sized layer per risen frame. */
+.lp-rise { animation: lp-rise 400ms var(--lp-ease) backwards; }
+@keyframes lp-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-rise-wait { opacity: 1; transform: none; }
+  .lp-rise { animation: none; }
+}
+
+/* ==========================================================================
+   Panes: each frame is one still pane of the app's glass. A rim of lit
+   glass round the screen (lighter along its top and left edge, a shade
+   darker along the bottom, so it reads as a bevel), the screen itself
+   behind a hairline seam, and a soft shadow in two layers under it all.
+   Nothing here moves: the screen inside works and reads exactly as it does
+   in the app. Light mode is the same pane in frosted white with cool shadows.
+   ========================================================================== */
+
+.lp-pane {
+  --lp-edge: 0 0% 100% / 0.95;
+  --lp-rim-a: 0 0% 100% / 0.92;
+  --lp-rim-b: 214 36% 88% / 0.7;
+  --lp-seam: var(--foreground) / 0.08;
+  --lp-cast: 222 47% 25%;
+  position: relative;
+  /* The rim sits outside the screen's width, so every screen lays out at the width it was measured at. */
+  margin-inline: -1px;
+  border-radius: calc(0.75rem + 1px);
+  border: 1px solid hsl(var(--glass-border-strong));
+  background-image: linear-gradient(155deg, hsl(var(--lp-rim-a)), hsl(var(--lp-rim-b)) 45%, hsl(var(--lp-rim-a)) 100%);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--lp-edge)),
+    inset 1px 0 0 hsl(var(--lp-edge)),
+    inset 0 -1px 0 hsl(214 32% 78% / 0.6),
+    0 1px 2px hsl(var(--lp-cast) / 0.08),
+    0 18px 40px -16px hsl(var(--lp-cast) / 0.22),
+    0 48px 90px -40px hsl(var(--lp-cast) / 0.28);
+}
+.dark .lp-pane {
+  --lp-edge: 0 0% 100% / 0.18;
+  --lp-rim-a: 0 0% 100% / 0.085;
+  --lp-rim-b: 0 0% 100% / 0.025;
+  --lp-seam: 0 0% 0% / 0.5;
+  --lp-cast: 222 47% 2%;
+  box-shadow:
+    inset 0 1px 0 hsl(var(--lp-edge)),
+    inset 1px 0 0 hsl(0 0% 100% / 0.07),
+    inset 0 -1px 0 hsl(0 0% 0% / 0.35),
+    0 1px 2px hsl(var(--lp-cast) / 0.5),
+    0 20px 44px -16px hsl(var(--lp-cast) / 0.6),
+    0 56px 110px -40px hsl(var(--lp-cast) / 0.65);
+}
+/* The rim: a bevel of glass round the screen, wide enough to catch the light. */
+@media (min-width: 768px) {
+  .lp-pane { padding: 7px; margin-inline: -8px; border-radius: calc(0.75rem + 8px); }
+}
+/* The screen sits in the rim behind a hairline seam. Its ground carries a
+   still light from the top left, under the screen's own cards. */
+.lp-pane > .lp-glass {
+  position: relative;
+  isolation: isolate;
+  /* One edge: the seam ring below draws it, so the panel's own border stays out. */
+  border-color: transparent;
+  background-color: hsl(var(--background));
+  background-image:
+    linear-gradient(118deg, hsl(var(--foreground) / 0.07) 0%, hsl(var(--foreground) / 0.02) 22%, transparent 38%),
+    linear-gradient(180deg, hsl(var(--foreground) / 0.035), transparent 6rem);
+  box-shadow: 0 0 0 1px hsl(var(--lp-seam)), inset 0 1px 0 hsl(var(--foreground) / 0.04), 0 1px 3px hsl(var(--lp-cast) / 0.12);
+}
+:root:not(.dark) .lp-pane > .lp-glass {
+  background-image: linear-gradient(118deg, hsl(0 0% 100% / 0.35) 0%, hsl(0 0% 100% / 0.08) 20%, transparent 34%);
+}
+
+/* The hero's floor: its glow pooled under the pane's front edge, still. */
+.lp-floor {
+  position: absolute; left: 6%; right: 6%; bottom: -90px; height: 180px;
+  pointer-events: none;
+  background-image: radial-gradient(ellipse 50% 50% at 50% 40%, hsl(var(--brand) / 0.16), hsl(var(--brand) / 0.04) 55%, transparent 75%);
+}
+:root:not(.dark) .lp-floor { background-image: radial-gradient(ellipse 50% 50% at 50% 40%, hsl(222 47% 25% / 0.12), transparent 75%); }

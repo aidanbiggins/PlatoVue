@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /privacy
+
+# App routes behind auth — don't index
+Disallow: /settings/
+Disallow: /diagnose/
+Disallow: /plan/
+Disallow: /command-center
+Disallow: /ops
+Disallow: /ask
+Disallow: /v1
+Disallow: /onboarding
+Disallow: /invite/
+Disallow: /share/
+
+Sitemap: https://app.platovue.com/sitemap.xml

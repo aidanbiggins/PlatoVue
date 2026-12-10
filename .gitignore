@@ -1,0 +1,69 @@
+# Dependencies
+node_modules/
+
+# Build output
+build/
+dist/
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Testing
+coverage/
+
+# Misc
+*.log
+*_export_*.csv
+
+# Audit / screenshot artifacts
+*.png
+!public/favicon-192.png
+!public/og-image.png
+!public/apple-touch-icon.png
+!public/icon-512.png
+!public/icon-maskable-512.png
+.playwright-mcp/
+
+# Automation / meta files
+CLAUDE_RUNBOOK.md
+TASK_QUEUE.md
+docs/overnight-log.md
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+.claude.json
+.vercel
+.env*.local
+test-data/
+
+# Large perf test fixtures (generated, not committed)
+fixtures/large-fixture.json
+fixtures/ingest-*.csv
+
+# Perf test artifacts
+test-results/
+docs/perf/run-*.md
+deno.lock
+/build-review
+
+# Harness receipts and scratch builds (tools/harness)
+.harness/

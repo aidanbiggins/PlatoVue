@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <!-- Must run first: prevent Safari extension conflicts -->
+  <script>
+    (function() {
+      // Define 'data' globally to prevent extension errors
+      var data = window.data = null;
+
+      // List of error patterns to suppress (typically from browser extensions)
+      var suppressPatterns = [
+        "Can't find variable: data",
+        "data is not defined",
+        "Can't find variable: $",
+        "$ is not defined"
+      ];
+
+      function shouldSuppress(msg) {
+        if (!msg) return false;
+        for (var i = 0; i < suppressPatterns.length; i++) {
+          if (msg.indexOf(suppressPatterns[i]) !== -1) return true;
+        }
+        return false;
+      }
+
+      // Intercept errors before React sees them (capture phase)
+      window.addEventListener('error', function(e) {
+        if (shouldSuppress(e.message)) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          console.warn('[Extension error suppressed]', e.message);
+          return false;
+        }
+      }, true);
+
+      // Hide CRA error overlay when it appears with extension errors
+      var observer = new MutationObserver(function(mutations) {
+        var overlay = document.querySelector('iframe[style*="position: fixed"]');
+        if (overlay && overlay.contentDocument) {
+          var content = overlay.contentDocument.body?.textContent || '';
+          if (shouldSuppress(content)) {
+            overlay.style.display = 'none';
+            console.warn('[Extension error overlay hidden]');
+          }
+        }
+        // Also check for the newer error overlay format
+        var errorDiv = document.getElementById('webpack-dev-server-client-overlay');
+        if (errorDiv) {
+          var text = errorDiv.textContent || '';
+          if (shouldSuppress(text)) {
+            errorDiv.style.display = 'none';
+            console.warn('[Extension error overlay hidden]');
+          }
+        }
+      });
+
+      // Start observing once DOM is ready
+      if (document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      } else {
+        document.addEventListener('DOMContentLoaded', function() {
+          observer.observe(document.body, { childList: true, subtree: true });
+        });
+      }
+    })();
+  </script>
+  <meta charset="utf-8" />
+  <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="any" />
+  <link rel="icon" href="%PUBLIC_URL%/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png" />
+  <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+  <!-- viewport-fit=cover hands the notch and home-indicator areas to the page,
+       which is what makes every env(safe-area-inset-*) in the app non-zero.
+       The bars and sheets that touch an edge pad themselves by those insets. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <!-- Browser chrome (and the iOS home-screen status bar) takes the page
+       background: --background in light (#ffffff) and dark (#020817). The
+       media pair covers a first paint without JavaScript; the boot script
+       below and ThemeContext then pin both to the theme actually shown. -->
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#020817" media="(prefers-color-scheme: dark)" />
+  <!-- Home-screen app on iOS. "default" keeps the status bar out of the page
+       and colours it from theme-color, so nothing slides under the clock. -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PlatoVue" />
+  <!-- Theme before first paint: without it a dark-theme launch flashes white
+       for a frame. Dark everywhere unless the visitor chose a theme; a stored
+       'system' choice follows the device. ThemeContext then keeps both in step. -->
+  <script>
+    (function() {
+      var root = document.documentElement;
+      var stored = null;
+      try { stored = localStorage.getItem('platovue_theme'); } catch (e) { /* storage blocked: no choice */ }
+      var system = function() { return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; };
+      // Dark unless the visitor chose otherwise: the public pages too (owner, 2026-10-08).
+      var theme = 'dark';
+      if (stored === 'light' || stored === 'dark') theme = stored;
+      else if (stored === 'system') theme = system();
+      if (theme === 'dark') root.classList.add('dark');
+      var metas = document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', theme === 'dark' ? '#020817' : '#ffffff');
+    })();
+  </script>
+
+  <!-- SEO (per-page overrides via react-helmet-async) -->
+  <title>PlatoVue · Your ATS holds your records. PlatoVue shows what to do next.</title>
+  <meta name="description" content="See every open role, interview, and hire, and what to do next. Free. Syncs with Greenhouse every 10 minutes. Imports CSV or Excel files from any other ATS." />
+  <!-- Bing Webmaster Tools ownership (app.platovue.com) -->
+  <meta name="msvalidate.01" content="YOUR_BING_SITE_VERIFICATION_TOKEN" />
+  <!-- canonical set dynamically per route by <SEO> component -->
+
+  <!-- Open Graph (LinkedIn, Slack, iMessage, etc.) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PlatoVue" />
+  <meta property="og:title" content="PlatoVue · Your ATS holds your records. PlatoVue shows what to do next." />
+  <meta property="og:description" content="See every open role, interview, and hire, and what to do next. Free. Syncs with Greenhouse every 10 minutes. Imports CSV or Excel files from any other ATS." />
+  <meta property="og:url" content="https://app.platovue.com/" />
+  <meta property="og:image" content="https://app.platovue.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PlatoVue · Your ATS holds your records. PlatoVue shows what to do next." />
+  <meta name="twitter:description" content="See every open role, interview, and hire, and what to do next. Free. Syncs with Greenhouse every 10 minutes. Imports CSV or Excel files from any other ATS." />
+  <meta name="twitter:image" content="https://app.platovue.com/og-image.png" />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PlatoVue",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "description": "See every open role, interview, and hire, and what to do next. Free. Syncs with Greenhouse every 10 minutes. Imports CSV or Excel files from any other ATS.",
+    "url": "https://app.platovue.com",
+    "image": "https://app.platovue.com/og-image.png",
+    "featureList": [
+      "Open roles: how many people are at each hiring step, and where a role has too few people to fill it",
+      "Interview calendar: cancelled interviews, late interviewer feedback, and panels with no experienced interviewer",
+      "One page per role, compared with similar roles",
+      "Reports on interviewer workload, hiring manager response times, and sourcing",
+      "Leader View: one link for leaders, no account needed, no candidate names",
+      "Ask PlatoVue: ask questions in plain English with your own AI account; every cited number is checked against your data",
+      "Greenhouse sync every 10 minutes; CSV or Excel import from any other ATS"
+    ]
+  }
+  </script>
+
+  <!-- Google Fonts, off the critical path: the page paints in the system
+       fallback (same metrics family) and swaps to Inter when it lands, instead
+       of waiting a third-party round trip for the stylesheet. Only the weights
+       the app renders: Inter 400-700, JetBrains Mono 400-600, and Space Grotesk
+       500/700 for the PLATOVUE wordmark and the legacy /v1 headings. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap"
+    onload="this.onload=null;this.rel='stylesheet'">
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+  </noscript>
+</head>
+
+<body>
+  <noscript>
+    <main>
+      <h1>Your ATS holds your records. PlatoVue shows what to do next.</h1>
+      <p>Live sync with Greenhouse today. Import from any other ATS with a CSV or Excel export.</p>
+      <p>Each row is an open role. See how many people are at each step, the share who move on, and who has waited too long.</p>
+      <h2>See every interview and the feedback still owed.</h2>
+      <p>One calendar shows a week of interviews by step. It flags late feedback (scorecards) and cancelled interviews. It flags an interviewer who said no to an invite. It flags a panel where no one has run that interview often.</p>
+      <h2>Each role gets a page that shows where it stands.</h2>
+      <p>It shows how many people are at each step and the share who move on. It lists every interview, and the start date once someone accepts an offer.</p>
+      <h2>Know who accepted and when they start.</h2>
+      <p>One chart shows hires by week, month, quarter, or year. A list shows who accepted an offer and the day they start.</p>
+      <h2>Give leaders hiring status in one link.</h2>
+      <p>One link shows open roles, active applications, hires, and how long roles take to fill. No account needed. No candidate names.</p>
+      <p>Tap or click a count to see the records behind it. A missing date shows as N/A. We never fill one in. Candidate names never go to AI tools, shared links, or downloads.</p>
+      <h2>Free. See your own data on these screens.</h2>
+      <p>Create an account and name your team’s workspace. Then connect Greenhouse, or import a CSV or Excel export from any other ATS.</p>
+      <p>PlatoVue needs JavaScript to run. <a href="/login?mode=signup">Get started free</a> · <a href="/login">Sign in</a> · <a href="/privacy">Privacy</a></p>
+    </main>
+  </noscript>
+  <div id="root"></div>
+</body>
+
+</html>

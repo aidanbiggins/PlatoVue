@@ -1,0 +1,18 @@
+# Prevent local secrets from leaking into CLI deploys.
+#
+# Without this, `vercel --prod` from a developer machine uploads the
+# working directory (including tracked .env files) and Vercel's build
+# server inlines the values into the CRA bundle. That's how W2's deploy
+# accidentally shipped REACT_APP_DEV_BYPASS_AUTH=true + a service role
+# key into the production bundle on 2026-04-21.
+#
+# Production env vars live in Vercel's dashboard ONLY. Local .env is
+# for dev work.
+.env
+.env.local
+.env.development
+.env.development.local
+.env.production
+.env.production.local
+.env.test
+.env.test.local

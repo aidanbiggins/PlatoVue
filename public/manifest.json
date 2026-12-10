@@ -1,0 +1,54 @@
+{
+  "id": "/",
+  "short_name": "PlatoVue",
+  "name": "PlatoVue — Hiring status",
+  "description": "See every open role, interview, and hire, and what to do next. Free. Syncs with Greenhouse every 10 minutes. Imports CSV or Excel files from any other ATS.",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "favicon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#020817",
+  "background_color": "#020817",
+  "categories": ["business", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Command Center",
+      "url": "/command-center",
+      "icons": [{ "src": "favicon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Ask PlatoVue",
+      "url": "/ask",
+      "icons": [{ "src": "favicon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Open Req Status",
+      "url": "/open-req-status",
+      "icons": [{ "src": "favicon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

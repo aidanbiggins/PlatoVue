@@ -1,0 +1,42 @@
+#!/bin/sh
+# PlatoVue pre-push: the checks that must pass before anything reaches main
+# (Vercel deploys main to customers). Runs against the working tree, so it
+# refuses to run with uncommitted changes: what is checked must be what is
+# pushed. Install once per clone: npm run hooks:install
+
+remote="$1"
+pushes_main=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] && pushes_main=1
+done
+# Only a push to main runs the full gate; branches (previews) push freely.
+[ "$pushes_main" -eq 1 ] || exit 0
+
+dirty=$(git status --porcelain | grep -v -e ' supabase/.temp/cli-latest$' -e ' untitledui-nextjs-starter-kit/$' -e ' \.harness/')
+if [ -n "$dirty" ]; then
+  echo "pre-push: uncommitted changes; the checks build the working tree, so commit or move them first:" >&2
+  printf '%s\n' "$dirty" >&2
+  exit 1
+fi
+
+run() {
+  echo "pre-push: $1" >&2
+  shift
+  if ! "$@" >/tmp/platovue-pre-push.log 2>&1; then
+    tail -40 /tmp/platovue-pre-push.log >&2
+    echo "pre-push: FAILED ($*). Push blocked." >&2
+    exit 1
+  fi
+}
+
+run "lint" npm run --silent lint
+run "typecheck" npm run --silent typecheck
+run "server assistant bundle is current" npm run --silent server:bundle:check
+run "every number opens its rows" npm run --silent ui:evidence-audit
+run "no new invented numbers" npm run --silent fallback:audit
+run "no new captions on a screen" npm run --silent caption:audit
+run "no import cycles" npm run --silent circularity:check
+run "tests related to this push" env CI=true npx react-scripts test --watchAll=false --changedSince=origin/main --passWithNoTests
+run "production build (CI=true, as Vercel builds)" env CI=true npm run --silent build
+echo "pre-push: all checks passed." >&2
+exit 0

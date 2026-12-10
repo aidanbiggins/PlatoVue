@@ -1,0 +1,43 @@
+#!/bin/sh
+# PlatoVue pre-commit: fast, git and shell only (agent worktrees link their
+# node_modules, so nothing here may depend on it). Blocks paths that must
+# never be committed and high-confidence secrets in the staged additions.
+# Install once per clone: npm run hooks:install
+
+fail=0
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+for path in $staged; do
+  case "$path" in
+    .env|.env.*|*/.env|*/.env.*)
+      case "$path" in *.env.example) continue ;; esac
+      echo "pre-commit: refusing to commit an environment file: $path" >&2; fail=1 ;;
+    supabase/.temp/*|*node_modules/*|build/*|untitledui-nextjs-starter-kit/*|.harness/*)
+      echo "pre-commit: refusing to commit a local-only path: $path" >&2; fail=1 ;;
+  esac
+done
+
+# Added lines only, so an existing secret elsewhere never blocks an unrelated commit.
+added=$(git diff --cached -U0 --diff-filter=ACMR | grep '^+' | grep -v '^+++')
+if [ -n "$added" ]; then
+  if printf '%s\n' "$added" | grep -Eq 'sbp_[A-Za-z0-9]{20,}|sb_secret_[A-Za-z0-9_-]{10,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|-----BEGIN ([A-Z]+ )?PRIVATE KEY-----'; then
+    echo "pre-commit: a staged line looks like a secret (API key, token or private key). Remove it; secrets live in the keychain or the dashboards." >&2
+    fail=1
+  fi
+  # A Supabase service-role JWT (the anon key is public and allowed): decode each JWT payload and look for the role.
+  for jwt in $(printf '%s\n' "$added" | grep -Eo 'eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'); do
+    payload=$(printf '%s' "$jwt" | cut -d. -f2 | tr '_-' '/+')
+    pad=$(( (4 - ${#payload} % 4) % 4 ))
+    [ "$pad" -gt 0 ] && payload="$payload$(printf '%*s' "$pad" '' | tr ' ' '=')"
+    if printf '%s' "$payload" | base64 -d 2>/dev/null | grep -q '"service_role"'; then
+      echo "pre-commit: a staged line holds a Supabase service-role key. Remove it." >&2
+      fail=1
+    fi
+  done
+fi
+
+if [ "$fail" -ne 0 ]; then
+  echo "pre-commit: commit blocked (see above)." >&2
+  exit 1
+fi
+exit 0

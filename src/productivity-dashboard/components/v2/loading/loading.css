@@ -1,0 +1,249 @@
+/*
+ * The first-load stage and the landing splash. Everything that moves animates
+ * transform or opacity only, so it keeps running on the compositor while the
+ * main thread is busy parsing rows. Reduced motion stills it all (bottom).
+ */
+
+.pv-stage {
+  --pv-brand: hsl(var(--brand));
+  --pv-warm: hsl(var(--brand-warm));
+  --pv-cyan: hsl(var(--accent));
+}
+
+/* Background: a slow grid drift and a scan sweep. */
+.pv-grid {
+  position: absolute;
+  inset: -64px;
+  background-image:
+    linear-gradient(hsl(var(--foreground) / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--foreground) / 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 50% 40%, black 20%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 40%, black 20%, transparent 70%);
+  animation: pv-grid-drift 14s linear infinite;
+}
+@keyframes pv-grid-drift { to { transform: translate3d(64px, 64px, 0); } }
+
+.pv-glow {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: 720px;
+  height: 720px;
+  max-width: 160vw;
+  max-height: 160vw;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, hsl(var(--brand) / 0.16), hsl(var(--accent) / 0.06) 40%, transparent 68%);
+  animation: pv-breathe 4.2s ease-in-out infinite;
+}
+@keyframes pv-breathe { 50% { opacity: 0.55; transform: translate(-50%, -50%) scale(1.08); } }
+
+.pv-scan {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent, hsl(var(--accent) / 0.07), transparent);
+  height: 30%;
+  animation: pv-scan 5.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes pv-scan { from { transform: translateY(-100%); } to { transform: translateY(420%); } }
+
+/* The core: three rings orbit the counter. */
+.pv-core {
+  position: relative;
+  width: clamp(250px, 70vw, 380px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+}
+.pv-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+}
+.pv-ring--a {
+  border: 1.5px dashed hsl(var(--brand) / 0.45);
+  animation: pv-spin 22s linear infinite;
+}
+.pv-ring--b {
+  inset: 9%;
+  background: conic-gradient(from 0deg, transparent 0deg, var(--pv-brand) 70deg, transparent 72deg, transparent 180deg, var(--pv-cyan) 250deg, transparent 252deg);
+  mask: radial-gradient(circle, transparent 66%, black 67%, black 69%, transparent 70%);
+  -webkit-mask: radial-gradient(circle, transparent 66%, black 67%, black 69%, transparent 70%);
+  animation: pv-spin 3.4s linear infinite;
+}
+.pv-ring--c {
+  inset: 18%;
+  border: 1px solid hsl(var(--accent) / 0.25);
+  border-top-color: hsl(var(--accent) / 0.9);
+  animation: pv-spin 1.6s cubic-bezier(0.6, 0.1, 0.4, 0.9) infinite reverse;
+}
+.pv-ring--pulse {
+  inset: 18%;
+  border: 2px solid hsl(var(--brand) / 0.5);
+  animation: pv-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes pv-spin { to { transform: rotate(360deg); } }
+@keyframes pv-ping { 0% { transform: scale(0.85); opacity: 0.8; } 100% { transform: scale(1.45); opacity: 0; } }
+
+/* Odometer: each digit is a column of 0-9 that rolls. */
+.pv-odo { display: inline-flex; line-height: 1; font-variant-numeric: tabular-nums; }
+.pv-odo-digit { display: inline-block; height: 1em; overflow: hidden; }
+.pv-odo-strip { display: flex; flex-direction: column; transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1); will-change: transform; }
+.pv-odo-strip > span { height: 1em; display: block; text-align: center; }
+.pv-odo-sep { display: inline-block; opacity: 0.5; }
+/* Gradient text for static numbers (the splash). The rolling counter cannot
+   use it: background-clip does not paint through the moving digit layers. */
+.pv-counter {
+  background: linear-gradient(135deg, hsl(var(--foreground)), hsl(var(--brand)) 60%, hsl(var(--brand-warm)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.pv-odo--hero {
+  color: hsl(var(--foreground));
+  /* A filter on the whole number glows past the clipped digit columns;
+     a text-shadow on each digit would be cropped into boxes. */
+  filter: drop-shadow(0 0 16px hsl(var(--brand) / 0.55)) drop-shadow(0 0 2px hsl(var(--brand) / 0.7));
+}
+.pv-odo--hero .pv-odo-sep { color: hsl(var(--brand)); opacity: 0.9; }
+.pv-bar-sweep {
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, hsl(var(--brand) / 0.9), transparent);
+  animation: pv-sweep 1.6s ease-in-out infinite;
+}
+
+/* Lanes: rows streaming through each table's track. */
+.pv-track {
+  position: relative;
+  height: 6px;
+  border-radius: 9999px;
+  background: hsl(var(--muted) / 0.8);
+  overflow: hidden;
+}
+.pv-track-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: linear-gradient(90deg, hsl(var(--accent)), hsl(var(--brand)));
+  transition: transform 600ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.pv-track-stream {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0 14px, hsl(var(--brand) / 0.95) 14px 18px, transparent 18px 34px);
+  background-size: 34px 100%;
+  animation: pv-stream 0.6s linear infinite;
+  mask-image: linear-gradient(90deg, transparent, black 15%, black 85%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 15%, black 85%, transparent);
+}
+@keyframes pv-stream { to { transform: translateX(34px); } }
+.pv-track-sweep {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, hsl(var(--accent) / 0.9), transparent);
+  animation: pv-sweep 1.3s ease-in-out infinite;
+}
+@keyframes pv-sweep { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+.pv-lane { transition: border-color 400ms, background-color 400ms; }
+.pv-lane--active { border-color: hsl(var(--brand) / 0.45); background-color: hsl(var(--brand) / 0.05); }
+.pv-lane--done { border-color: hsl(var(--success) / 0.4); }
+.pv-check { animation: pv-pop 520ms cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes pv-pop { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+.pv-dot { width: 8px; height: 8px; border-radius: 9999px; background: hsl(var(--brand)); animation: pv-blink 1s ease-in-out infinite; }
+@keyframes pv-blink { 50% { opacity: 0.25; transform: scale(0.7); } }
+
+/* Big throughput bar. */
+.pv-bar { position: relative; height: 10px; border-radius: 9999px; background: hsl(var(--muted)); overflow: hidden; }
+.pv-bar-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: linear-gradient(90deg, hsl(var(--accent)), hsl(var(--brand)), hsl(var(--brand-warm)));
+  transition: transform 700ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.pv-bar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(-45deg, hsl(0 0% 100% / 0.18) 0 8px, transparent 8px 16px);
+  background-size: 22.6px 100%;
+  animation: pv-stream 0.7s linear infinite;
+}
+
+/* Caption ticker. */
+.pv-caption { animation: pv-caption-in 480ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes pv-caption-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Landing splash. Held opaque from mount (it covers the heavy first render
+   of the Command Center); the burst and the exit are started by the
+   component once frames are painting, so a blocked main thread cannot eat
+   the show. */
+.pv-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: hsl(var(--background));
+  cursor: pointer;
+  transition: opacity 700ms cubic-bezier(0.7, 0, 0.3, 1), visibility 0s linear 700ms;
+}
+.pv-splash--exit { opacity: 0; visibility: hidden; }
+.pv-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 180px;
+  height: 180px;
+  margin: -90px 0 0 -90px;
+  border-radius: 9999px;
+  border: 3px solid hsl(var(--brand));
+  box-shadow: 0 0 60px hsl(var(--brand) / 0.6), inset 0 0 40px hsl(var(--accent) / 0.4);
+  opacity: 0;
+}
+.pv-splash--play .pv-burst { animation: pv-burst 1100ms cubic-bezier(0.1, 0.8, 0.2, 1) forwards; }
+.pv-splash--play .pv-burst--late { border-color: hsl(var(--accent)); animation-delay: 160ms; }
+@keyframes pv-burst { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(9); opacity: 0; } }
+.pv-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, hsl(var(--brand) / 0.35), transparent 55%);
+  opacity: 0;
+}
+.pv-splash--play .pv-flash { animation: pv-flash 900ms ease-out forwards; }
+@keyframes pv-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+/* A halo that keeps turning behind the number for the whole hold. */
+.pv-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(460px, 90vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(0.6);
+  border-radius: 9999px;
+  opacity: 0;
+  background: conic-gradient(from 0deg, transparent 0deg, hsl(var(--brand)) 90deg, transparent 150deg, transparent 200deg, hsl(var(--accent)) 280deg, transparent 330deg);
+  mask: radial-gradient(circle, transparent 64%, black 65%, black 67%, transparent 68%);
+  -webkit-mask: radial-gradient(circle, transparent 64%, black 65%, black 67%, transparent 68%);
+  transition: opacity 600ms ease, transform 900ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.pv-splash--play .pv-halo { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: pv-halo-spin 2.4s linear infinite; }
+@keyframes pv-halo-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+.pv-splash-text { position: relative; text-align: center; opacity: 0; transform: scale(0.82); }
+.pv-splash--play .pv-splash-text { animation: pv-splash-text 560ms cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+.pv-splash--exit .pv-splash-text { transition: transform 700ms cubic-bezier(0.7, 0, 0.3, 1); transform: scale(1.12) translateY(-12px); }
+@keyframes pv-splash-text { 0% { opacity: 0; transform: scale(0.82); } 100% { opacity: 1; transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-grid, .pv-glow, .pv-scan, .pv-ring, .pv-track-stream, .pv-track-sweep, .pv-bar-fill::after, .pv-dot, .pv-burst, .pv-flash { animation: none; }
+  .pv-scan, .pv-burst, .pv-flash, .pv-ring--pulse, .pv-halo { display: none; }
+  .pv-odo-strip, .pv-track-fill, .pv-bar-fill { transition: none; }
+  .pv-check, .pv-caption { animation: none; }
+  .pv-splash, .pv-splash--exit .pv-splash-text { transition: opacity 300ms ease; }
+  .pv-splash-text, .pv-splash--play .pv-splash-text { animation: none; opacity: 1; transform: none; }
+}

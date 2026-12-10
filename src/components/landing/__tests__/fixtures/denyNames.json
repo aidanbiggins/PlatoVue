@@ -1,0 +1,4 @@
+{
+  "_comment": "Names that must never appear on the public landing page.",
+  "names": ["Contoso", "Harlow"]
+}

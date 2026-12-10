@@ -1,0 +1,20 @@
+[
+ "src/productivity-dashboard/services/__fixtures__/productivityFixtures.ts::let s = opts.seed ?? 42;",
+ "src/productivity-dashboard/services/capacityPenaltyModel.ts::result.adjusted_days = (originalDist.days || 7) + queueDelay;",
+ "src/productivity-dashboard/services/capacityPenaltyModel.ts::return dist.days || 7;",
+ "src/productivity-dashboard/services/eventGeneration.ts::const weight = STAGE_WEIGHTS[stage] || 0.1;",
+ "src/productivity-dashboard/services/eventGeneration.ts::totalWeight += STAGE_WEIGHTS[STAGE_ORDER[i]] || 0.1;",
+ "src/productivity-dashboard/services/execReportService.ts::.sort((a, b) => (a.recommendation.rank ?? 999) - (b.recommendation.rank ?? 999))",
+ "src/productivity-dashboard/services/forecastingService.ts::const iterations = results[0]?.debug.iterations ?? 1000;",
+ "src/productivity-dashboard/services/lifecycleWorkloadService.ts::const fillWeeks = Math.max(1, config.pipelineFillWeeks || 4);",
+ "src/productivity-dashboard/services/lifecycleWorkloadService.ts::const safeFillWeeks = Math.max(1, config.pipelineFillWeeks || 4);",
+ "src/productivity-dashboard/services/lifecycleWorkloadService.ts::const weeklyActiveCandidates = activeCandidatesInRun * (config.weeklyAttentionFactor ?? 0.3);",
+ "src/productivity-dashboard/services/onTrackPlanService.ts::benchmark.stageConversionRates[stage] ?? 0.5",
+ "src/productivity-dashboard/services/onTrackPlanService.ts::let latencyDays = useP75Latency ? (sd?.p75Days ?? 7) : (sd?.medianDays ?? 5);",
+ "src/productivity-dashboard/services/openReqStageAgingChart.ts::const step = Math.max(1, [1, 2, 5, 10].map(factor => factor * magnitude).find(candidate => candidate >= raw) ?? 10 * magnitude);",
+ "src/productivity-dashboard/services/pipelineBenchmarkService.ts::return Math.max(1, Math.round((policy?.sla_hours ?? 72) / 24));",
+ "src/productivity-dashboard/services/probabilisticEngine.ts::const iterations = input.iterations || 1000;",
+ "src/productivity-dashboard/services/rebalanceDecisionService.ts::const dayNum = d.getUTCDay() || 7; // Sunday = 7",
+ "src/productivity-dashboard/services/velocityCopilotService.ts::maxTokens: Math.max(aiConfig.maxTokens ?? 4096, 4096)",
+ "src/shared/mcpQueries.ts::const weeks = Math.max(1, Math.min(104, Math.floor(options.weeks ?? 6)));"
+]
