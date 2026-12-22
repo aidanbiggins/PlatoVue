@@ -8,6 +8,7 @@
  *   transformRawData              ISO strings to Dates, jsonb metadata to metadata_json
  *   runEnrichmentPipeline         attribution, hire classification, source normalization
  *   withoutRemovedApplications    applications deleted in the ATS leave with their events
+ *   withoutUndoneOffers           a move into Offer, moved back with no offer ever sent, reaches no stage
  *   bookedKitsOf                  the kits ever booked, asked here (review queues still in), as the provider does
  *   withoutReviewQueues           requisitions the org marked as review queues leave with theirs
  *   applySourceFilter             the candidate-channel master filter (none by default)
@@ -26,6 +27,7 @@ import type { DashboardConfig } from '../productivity-dashboard/types/config';
 import type { Candidate, Event, Requisition, User } from '../productivity-dashboard/types/entities';
 import { transformRawData } from '../productivity-dashboard/services/rowTransform';
 import { withoutRemovedApplications } from '../productivity-dashboard/services/removedInAts';
+import { withoutUndoneOffers } from '../productivity-dashboard/services/undoneOffers';
 import { reviewQueueIds, withoutReviewQueues } from '../productivity-dashboard/services/requisitionPurpose';
 import { applySourceFilter } from '../productivity-dashboard/services/sourceFilter';
 import { bookedKitsOf } from '../productivity-dashboard/services/interviewCalendarService';
@@ -53,9 +55,9 @@ export interface PrepareOptions {
   sources?: string[];
 }
 
-/** The provider's boundary over enriched rows: removed applications, then review queues, then the source filter. */
+/** The provider's boundary over enriched rows: removed applications, undone offers, then review queues, then the source filter. */
 export function applyDataBoundary<T extends { requisitions: Requisition[]; candidates: Candidate[]; events: Event[] }>(rows: T, config: DashboardConfig, sources?: string[]): T & { bookedKits: ReadonlySet<string> } {
-  const present = withoutRemovedApplications(rows);
+  const present = withoutUndoneOffers(withoutRemovedApplications(rows));
   const bookedKits = bookedKitsOf(present.events);
   const hiring = withoutReviewQueues(present, reviewQueueIds(config));
   return { ...applySourceFilter(hiring, sources), bookedKits };

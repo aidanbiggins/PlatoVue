@@ -15,7 +15,7 @@
 
 import { format } from 'date-fns';
 import type { Candidate, Requisition, User } from '../types/entities';
-import type { EvidenceAction, EvidenceMeasure, EvidenceRef, EvidenceRequest, EvidenceRow, EvidenceSectionSpec, EvidenceShape, OutreachEvidenceRow } from '../types/evidence';
+import type { EvidenceAction, EvidenceMeasure, EvidenceRef, EvidenceRequest, EvidenceRow, EvidenceSectionSpec, EvidenceShape, OutreachEvidenceRow, UsageEventEvidenceRow } from '../types/evidence';
 import type { OutreachEnrolledBy, OutreachIndexedRow, OutreachMeasure, OutreachSummary } from '../types/outreach';
 import { getCandidateRecruiterId, getNormalizedSource } from './enrichment/selectors';
 import {
@@ -315,6 +315,31 @@ export function rebalanceMoveEvidenceSection(
 /** One section, the common case. */
 export function evidenceSection(key: string, label: string, rows: EvidenceRow[], dateHeader = 'Date', shape: EvidenceShape = 'people'): EvidenceSectionSpec {
   return { key, label, dateHeader, shape, rows };
+}
+
+// ---- Product events: an organization's own usage (staff readouts) -----------------
+
+/** A product event as a staff readout returns it: its fixed codes only, never free text. */
+export interface UsageEventSource {
+  id: string;
+  type: string;
+  at: Date;
+  codes: Record<string, string | number | boolean>;
+}
+
+/**
+ * One section of product events (shape 'usageEvent'): exactly the events a
+ * readout counted, so the section's count is the number on the screen.
+ * `labelOf` names an event type as the screen does.
+ */
+export function usageEventSection(key: string, label: string, events: UsageEventSource[], labelOf: (type: string) => string): EvidenceSectionSpec {
+  const usageEvents: UsageEventEvidenceRow[] = events.map(event => ({
+    id: event.id,
+    at: event.at,
+    label: labelOf(event.type),
+    codes: Object.entries(event.codes).map(([code, value]) => ({ key: code, value: String(value) })),
+  }));
+  return { key, label, dateHeader: 'Recorded', shape: 'usageEvent', rows: [], usageEvents };
 }
 
 // ---- Outreach: a connected tool's weekly rows -------------------------------------

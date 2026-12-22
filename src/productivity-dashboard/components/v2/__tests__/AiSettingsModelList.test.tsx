@@ -270,7 +270,7 @@ it('falls back to the newest built-in model when the new provider has no cached 
   await act(async () => { fireEvent.click(providerTrigger); });
   await act(async () => { fireEvent.click(within(screen.getByRole('listbox')).getByText('Anthropic')); });
 
-  expect((document.getElementById('ai-setting-2') as HTMLElement).textContent).toContain('Claude Fable 5.1');
+  expect((document.getElementById('ai-setting-2') as HTMLElement).textContent).toContain('Claude Opus 5.6');
 });
 
 it('reuses the cached list on mount without calling the provider', () => {

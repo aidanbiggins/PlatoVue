@@ -35,8 +35,8 @@ export interface AiRequest {
   /**
    * How hard a reasoning model should think before it writes. The quick lane
    * sends `low` so o-series and GPT-5 models spend their token budget on the
-   * answer, not on hidden reasoning. Only OpenAI takes it; a model that does
-   * not know the parameter rejects it and the adapter drops it.
+   * answer, not on hidden reasoning. OpenAI and Anthropic (4.7 and later) take
+   * it; a model that rejects the parameter is asked again without it.
    */
   reasoning_effort?: 'low' | 'medium' | 'high';
 }

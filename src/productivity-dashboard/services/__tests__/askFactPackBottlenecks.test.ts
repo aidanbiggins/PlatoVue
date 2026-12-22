@@ -156,6 +156,40 @@ describe('Ask bottlenecks read the events the page reads (no window clip)', () =
   });
 });
 
+describe('Ask names the stage with the most waits past SLA over every stage', () => {
+  it('counts a stage too small to be ranked, as the page\'s breach counts do', () => {
+    // Four candidates waiting 30 days in HM Screen (72h SLA): four breaches,
+    // but under five stays, so the page does not rank the stage. Five more
+    // in Recruiter Screen, one of them 30 days (48h SLA): one breach.
+    const reqs = [req('req1')];
+    const candidates: Candidate[] = [];
+    const events: Event[] = [];
+    const hour = 3_600_000;
+    for (let i = 1; i <= 4; i++) {
+      const id = `hm${i}`;
+      candidates.push(cand(id, 'req1', 'HM_SCREEN', { applied_at: d(-31) }));
+      events.push(stageEvent(id, 'req1', 'APPLIED', d(-31)));
+      events.push(stageEvent(id, 'req1', 'SCREEN', new Date(d(-31).getTime() + hour)));
+      events.push(stageEvent(id, 'req1', 'HM_SCREEN', d(-30)));
+    }
+    for (let i = 1; i <= 5; i++) {
+      const id = `sc${i}`;
+      const entered = i === 1 ? d(-30) : new Date(NOW.getTime() - 2 * hour);
+      candidates.push(cand(id, 'req1', 'SCREEN', { applied_at: new Date(entered.getTime() - hour) }));
+      events.push(stageEvent(id, 'req1', 'APPLIED', new Date(entered.getTime() - hour)));
+      events.push(stageEvent(id, 'req1', 'SCREEN', entered));
+    }
+    const data = { reqs, candidates, events };
+    const page = pageMeasure(data);
+    expect(page.summary!.breach_counts).toEqual({ HM_SCREEN: 4, SCREEN: 1 });
+    expect(page.summary!.top_stages.map(s => s.stage_key)).not.toContain('HM_SCREEN');
+
+    const pack = askPack(data);
+    expectPackMatchesPage(pack, page);
+    expect(pack.bottlenecks.summary.most_breached_stage).toEqual({ stage: 'HM_SCREEN', display_name: 'HM Screen', breach_count: 4, sla_hours: 72 });
+  });
+});
+
 describe('Ask bottlenecks under a recruiter filter time the reqs the recruiter owns', () => {
   it('counts every candidate on the owned reqs, whoever is credited, as the page does', () => {
     const reqs = [req('req1', { opened_at: d(-60) })];
@@ -270,6 +304,8 @@ describe('/ask adds the bottleneck section after first paint', () => {
     const deferred = buildSimpleFactPack({ ...context, deferBottlenecks: true });
     expect(deferred.bottlenecks.available).toBe(false);
     expect(deferred.bottlenecks.unavailable_reason).toMatch(/still being measured/);
+    expect(deferred.bottlenecks.pending).toBe(true);
+    expect(whole.bottlenecks.pending).toBeUndefined();
     const section = buildSimpleBottlenecks(context);
     expect(section).toEqual(whole.bottlenecks);
     expect(withBottleneckSection(deferred, section)).toEqual(whole);

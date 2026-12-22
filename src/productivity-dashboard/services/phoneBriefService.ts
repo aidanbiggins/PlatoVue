@@ -115,6 +115,17 @@ export interface PhoneBrief {
   timing: { current: number; assessed: number };
 }
 
+/** How many rows the top of each brief list shows (the phone's Today; Ask's roles needing attention). */
+export const BRIEF_LIST_TOP = 3;
+
+/**
+ * The roles needing attention by the Open Req rules (condition 'Needs
+ * attention': a no-movement or stage-aging finding), in the brief's order.
+ * The one "needs attention" list: the phone's Today shows its first
+ * BRIEF_LIST_TOP, and Ask leads with the same ones.
+ */
+export const attentionRoles = (roles: PhoneRole[]) => roles.filter(role => role.row.condition === 'Needs attention');
+
 const LATE_STAGES = new Set<string>([CanonicalStage.ONSITE, CanonicalStage.FINAL]);
 
 /** Every scorecard filed on the application so far says yes (and at least one is filed). */

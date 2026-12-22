@@ -37,6 +37,9 @@ import {
   type OutcomeEvidenceContext,
 } from './outcomeEvidence';
 import { formatDateRange } from '../components/v2/format';
+import { attentionRoles, type PhoneBrief } from './phoneBriefService';
+import { openReqStageLabel } from './openReqScan';
+import type { OpenReqRow, OperationalSignal } from './openReqStatusService';
 
 // ── Contract ──────────────────────────────────────────────────────────
 
@@ -120,6 +123,12 @@ export interface WorkspaceEvidenceInput {
   users: User[];
   /** The Juicebox summary the pack's outreach section was read from. */
   outreach?: OutreachSummary | null;
+  /**
+   * The brief the pack's attention_roles section was read from (the /ask
+   * canvas, useEntityBrief): its roles open the rows behind that section's
+   * counts. Absent, those counts say where the rows are instead.
+   */
+  attentionBrief?: Pick<PhoneBrief, 'roles'> | null;
 }
 
 const NOT_A_COUNT = {
@@ -137,6 +146,7 @@ const NOT_A_COUNT = {
   preMortem: 'This comes from the pre-mortem risk score, which has no candidate rows. Open Command Center for the risks.',
   writtenTable: 'This table is part of the answer\'s text, not a list in the data, so no rows are kept for it. Open the page it comes from for the rows.',
   atRiskTotal: 'This adds up several kinds of at-risk requisition. Open each kind (stalled, zombie, at risk) to see its requisitions.',
+  attentionRoles: 'The roles needing attention are worked out on Open Req Status. Open it (Needs attention) for each role and its applications.',
   unknown: 'The pack keeps no rows for this figure.',
 } as const;
 
@@ -151,6 +161,7 @@ function reasonFor(shape: string): string {
   if (shape.startsWith('recruiter_performance')) return NOT_A_COUNT.recruiters;
   if (shape.startsWith('hiring_manager_ownership')) return NOT_A_COUNT.managers;
   if (shape.startsWith('bottlenecks')) return NOT_A_COUNT.bottleneck;
+  if (shape.startsWith('attention_roles')) return NOT_A_COUNT.attentionRoles;
   if (shape.startsWith('explain')) return NOT_A_COUNT.estimate;
   if (shape.startsWith('meta.sample_sizes')) return NOT_A_COUNT.wholeDataset;
   if (shape.startsWith('meta.')) return NOT_A_COUNT.setup;
@@ -176,8 +187,28 @@ const OUTREACH_TITLES: Record<OutreachMeasure, string> = {
 
 type Builder = () => OpenedEvidence;
 
+/**
+ * The applications an Open Req finding counted on its role: no recorded
+ * movement counts every active application on it; a stage running long
+ * counts the ones in that stage (the stage bucket the inventory grouped).
+ */
+function signalApplications(row: OpenReqRow, signal: OperationalSignal): { ids: string[]; description: string } {
+  const title = row.req.req_title || row.req.req_id;
+  if (signal.stageAging) {
+    const stage = signal.stageAging.stage;
+    return {
+      ids: row.applications.filter(candidate => (candidate.current_stage || 'Unknown stage') === stage).map(candidate => candidate.candidate_id),
+      description: `Active applications at ${openReqStageLabel(stage)} on ${title}, the stage running longer than its historical comparison on Open Req Status.`,
+    };
+  }
+  return {
+    ids: row.applications.map(candidate => candidate.candidate_id),
+    description: `Active applications on ${title}, which has had no recorded stage movement past the Open Req Status threshold.`,
+  };
+}
+
 export function createWorkspaceEvidence(input: WorkspaceEvidenceInput): AssistantEvidence {
-  const { pack, getLedger, candidates, requisitions, users, outreach } = input;
+  const { pack, getLedger, candidates, requisitions, users, outreach, attentionBrief } = input;
 
   let cached: { ledger: AskEvidenceLedger; ctx: OutcomeEvidenceContext } | null = null;
   const prepared = () => {
@@ -415,6 +446,30 @@ export function createWorkspaceEvidence(input: WorkspaceEvidenceInput): Assistan
           `Hires, ${hireWindow.label}`, `Hires with a hire date in ${hireWindow.label}, in the current filters.`,
           'Hires', hireWindow.months.flatMap(month => prepared().ledger.hiresByMonth.get(month) ?? []), hireWindow.hires,
         );
+      }
+      case 'attention_roles.count':
+      case 'attention_roles.open_roles': {
+        if (!attentionBrief || !pack.attention_roles?.available) return null;
+        const open = shape === 'attention_roles.open_roles';
+        const roles = open ? attentionBrief.roles : attentionRoles(attentionBrief.roles);
+        const title = open ? 'Open roles' : 'Roles needing attention';
+        return () => reqs(
+          title,
+          open
+            ? 'Open roles in the current filters, not paused and not review queues: the roles the ones needing attention are counted among, as Open Req Status counts them.'
+            : 'Open roles in the current filters that need attention by the Open Req Status rules (no recorded stage movement, or a stage running longer than its historical comparison), in the order the phone\'s Today lists them.',
+          title, roles.map(role => role.row.req.req_id), false, readPath(pack, segments.join('.')),
+        );
+      }
+      case 'attention_roles.top.#.signals.#.count': {
+        if (!attentionBrief || !pack.attention_roles?.available) return null;
+        const fact = pack.attention_roles.top[Number(segments[2])];
+        const finding = fact?.signals[Number(segments[4])];
+        const row = attentionBrief.roles.find(role => role.row.req.req_id === fact?.req_id)?.row;
+        const signal = row?.signals.find(item => item.id === finding?.id);
+        if (!row || !signal || !finding) return null;
+        const { ids, description } = signalApplications(row, signal);
+        return () => people(`${row.req.req_title || row.req.req_id} · ${signal.title}`, description, 'Applications', ids, finding.count);
       }
       default:
         return null;

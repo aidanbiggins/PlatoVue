@@ -2,7 +2,7 @@
  * The Organizations overview client: one RPC, rows typed and nulls kept.
  */
 
-import { fetchOrganizationsOverview } from '../adminOrganizationsService';
+import { fetchFirstVisitFunnel, fetchOrganizationsOverview } from '../adminOrganizationsService';
 
 const mockRpc = jest.fn();
 jest.mock('../../../lib/supabase', () => ({
@@ -37,4 +37,29 @@ it('calls admin_organizations_overview once and types the rows, keeping nulls', 
 it('surfaces the server error (a non super admin is refused there, not here)', async () => {
   mockRpc.mockResolvedValue({ data: null, error: { message: 'Only super admins can list organizations' } });
   await expect(fetchOrganizationsOverview()).rejects.toMatchObject({ message: /Only super admins/ });
+});
+
+it('reads the first-visit funnel: nulls kept, events typed, unknown types and non-code values dropped', async () => {
+  mockRpc.mockResolvedValue({
+    data: [{
+      organization_id: 'a', name: 'Alder Hiring', created_at: '2026-12-01T18:00:00Z', deleted_at: null, timezone: 'America/Los_Angeles',
+      has_greenhouse: true, creator_email_confirmed: null, first_run_shown: null, sample_data_loaded: '1', sample_data_failed: 1,
+      sample_data_failed_classes: ['persist', 7], gh_connect_succeeded: 1, gh_first_sync_ready: 1, gh_first_sync_minutes: 37,
+      csv_import_succeeded: 0, first_value_shown: 0, first_value_opened: 0, return_days: 2,
+      events: [
+        { id: 'e1', type: 'sample_data_failed', at: '2026-12-01T18:06:00Z', codes: { error_class: 'persist', nested: { x: 1 } } },
+        { id: 'e2', type: 'tab_view', at: '2026-12-01T18:07:00Z', codes: {} },
+        { id: 'e3', type: 'session_started', at: 'not a date', codes: {} },
+      ],
+    }],
+    error: null,
+  });
+  const [row] = await fetchFirstVisitFunnel();
+  expect(mockRpc).toHaveBeenCalledWith('admin_first_visit_funnel');
+  expect(row.first_run_shown).toBeNull();
+  expect(row.creator_email_confirmed).toBeNull();
+  expect(row.sample_data_loaded).toBe(1);
+  expect(row.sample_data_failed_classes).toEqual(['persist']);
+  expect(row.gh_first_sync_minutes).toBe(37);
+  expect(row.events).toEqual([{ id: 'e1', type: 'sample_data_failed', at: new Date('2026-12-01T18:06:00Z'), codes: { error_class: 'persist' } }]);
 });

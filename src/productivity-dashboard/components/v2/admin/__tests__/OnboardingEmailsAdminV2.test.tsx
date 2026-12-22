@@ -153,3 +153,35 @@ it('is one switch away on the Organizations page', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Organizations' }));
   expect(await screen.findByText('No organizations yet')).toBeTruthy();
 });
+
+describe('the Greenhouse ready email (migration 135)', () => {
+  const GH_READY = row({
+    kind: 'gh_ready', subject: 'Your Greenhouse data is in PlatoVue',
+    body: 'Your workspace "{workspace}" finished its first Greenhouse sync. Your roles and candidates are ready to look at.\n\nFrom now on it syncs every 10 minutes.',
+    footer: 'You are getting this because you connected Greenhouse to PlatoVue.',
+  });
+  const ghReady = () => within(screen.getByTestId('onboarding-email-gh_ready'));
+
+  it('has its own editor, says when it is sent, and saves and tests as gh_ready', async () => {
+    mockFetch.mockResolvedValue([...ROWS, GH_READY]);
+    mockSave.mockImplementation(async (kind: string, draft: any) => row({ kind, subject: draft.subject, body: draft.body, button_label: draft.button_label, footer: draft.footer, reply_to: null }));
+    mockTest.mockResolvedValue(undefined);
+    render(<OnboardingEmailsAdminV2 />);
+    expect(await screen.findByText('Greenhouse ready email')).toBeTruthy();
+    expect(screen.getByText('Sent once, to the admin who connected Greenhouse, when the first sync has the jobs and applications in.')).toBeTruthy();
+    const preview = within(ghReady().getByTestId('email-preview'));
+    expect(preview.getByText('Your workspace "Your workspace" finished its first Greenhouse sync. Your roles and candidates are ready to look at.')).toBeTruthy();
+    expect(preview.getByText('From now on it syncs every 10 minutes.')).toBeTruthy();
+    fireEvent.click(ghReady().getByRole('button', { name: 'Send me a test' }));
+    await waitFor(() => expect(mockTest).toHaveBeenCalledWith('gh_ready'));
+    fireEvent.change(ghReady().getByLabelText('Subject'), { target: { value: 'Greenhouse is in, {workspace}' } });
+    fireEvent.click(ghReady().getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith('gh_ready', expect.objectContaining({ subject: 'Greenhouse is in, {workspace}' })));
+  });
+
+  it('names the migration that seeds it while its row is missing', async () => {
+    render(<OnboardingEmailsAdminV2 />);
+    expect(await screen.findByText('The Greenhouse ready email has no saved wording yet. Apply migration 135.')).toBeTruthy();
+    expect(screen.getByTestId('onboarding-email-welcome')).toBeTruthy();
+  });
+});

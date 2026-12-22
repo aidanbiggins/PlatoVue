@@ -81,7 +81,9 @@ const MAX_HISTORY_TURNS = 4;
 // at low effort o3-mini still burned ~1,000 tokens before writing, and a 2k
 // quick budget cut its JSON off mid-block. The room costs nothing unless used.
 const LANE_MAX_TOKENS: Record<AssistantLane, number> = { quick: 4_000, deep: 10_000 };
-const PLAN_MAX_TOKENS = 500;
+// The plan itself is a few lines, but the same thinking comes first: 500 could
+// end with no plan, and the sections were then picked by keyword.
+const PLAN_MAX_TOKENS = 4_000;
 
 // ─────────────────────────────────────────────────────────────
 // Usage
@@ -755,7 +757,7 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
     : (history ?? []);
   // The quick lane wants a fast plain answer: a reasoning model at its default
   // effort can spend the whole 2k budget thinking and return nothing.
-  const sendOptions = (extra: { systemPrompt: string }): SendOptions =>
+  const sendOptions = (extra: { systemPrompt: string; reasoningEffort?: 'low' }): SendOptions =>
     ({ ...extra, taskType: 'assistant', cache: true, ...(lane === 'quick' ? { reasoningEffort: 'low' } : {}) } as SendOptions);
   const keyed = { hasKey: true, mode };
 
@@ -774,7 +776,8 @@ export async function runAssistant(options: RunAssistantOptions): Promise<Assist
           send(
             { ...aiConfig, model, maxTokens: PLAN_MAX_TOKENS, temperature: 0 },
             [{ role: 'user', content: planPrompt.userMessage }],
-            sendOptions({ systemPrompt: planPrompt.systemPrompt })
+            // Naming sections is a light task, so it thinks at low effort.
+            sendOptions({ systemPrompt: planPrompt.systemPrompt, reasoningEffort: 'low' })
           ),
           remaining(),
           'The planning step'

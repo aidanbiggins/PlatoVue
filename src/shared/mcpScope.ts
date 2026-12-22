@@ -100,7 +100,12 @@ export interface ScopeContext {
   anonLabels: (userId: string) => string | undefined;
 }
 
-export type ScopeResult = { ok: true; scope: ResolvedScope } | { ok: false; error: string };
+/** Why a scope was refused, as the connector's error codes (server/mcpErrors.mjs), with the input at fault. */
+export type ScopeErrorCode =
+  | 'unknown_person' | 'ambiguous_person' | 'hiring_manager_required' | 'unknown_department' | 'mixed_department_kinds'
+  | 'unknown_requisition' | 'invalid_date' | 'invalid_date_range' | 'no_org_chart' | 'not_in_org_chart';
+export interface ScopeRefusal { ok: false; error: string; code: ScopeErrorCode; param: keyof ScopeInput }
+export type ScopeResult = { ok: true; scope: ResolvedScope } | ScopeRefusal;
 
 // ─────────────────────────────────────────────────────────────
 // Normalization and matching helpers
@@ -319,21 +324,22 @@ function unresolvedPersonError(kind: PersonKind, query: string, index: PersonInd
     : `No ${noun} matched "${query}".`;
 }
 
-function resolvePeople(kind: PersonKind, inputs: string[], index: PersonIndex, ctx: ScopeContext): { ok: true; ids: string[]; echo: PersonEcho[] } | { ok: false; error: string } {
+function resolvePeople(kind: PersonKind, inputs: string[], index: PersonIndex, ctx: ScopeContext): { ok: true; ids: string[]; echo: PersonEcho[] } | ScopeRefusal {
   const keep = kind === 'hiring_manager' ? isHiringManagerRecord : isRecruiterRecord;
+  const param = kind === 'hiring_manager' ? 'hiring_managers' : 'recruiters';
   const ids = new Set<string>();
   const echo: PersonEcho[] = [];
   for (const input of inputs) {
     if (!input || !input.trim()) continue;
     const records = recordsFor(input, index);
-    if (records.length === 0) return { ok: false, error: unresolvedPersonError(kind, input, index, ctx.showPeopleNames) };
+    if (records.length === 0) return { ok: false, error: unresolvedPersonError(kind, input, index, ctx.showPeopleNames), code: 'unknown_person', param };
     if (personKeys(records, index).size > 1 && !index.byId.has(input.trim())) {
-      return { ok: false, error: `"${input}" matches more than one person. Use an email or id.` };
+      return { ok: false, error: `"${input}" matches more than one person. Use an email or id.`, code: 'ambiguous_person', param };
     }
     const kept = records.filter(keep);
     if (kept.length === 0) {
       const noun = kind === 'hiring_manager' ? 'a hiring manager' : 'a recruiter';
-      return { ok: false, error: `"${input}" is not ${noun} in PlatoVue.` };
+      return { ok: false, error: `"${input}" is not ${noun} in PlatoVue.`, code: 'unknown_person', param };
     }
     const matched = kept.map(u => ({
       id: u.user_id,
@@ -367,9 +373,9 @@ function chartNodeFor(records: User[], payload: OrgStructurePayload): OrgStructu
   return null;
 }
 
-function expandReports(hmInputs: string[], index: PersonIndex, payload: OrgStructurePayload | null, showPeopleNames: boolean): { ok: true; ids: string[] } | { ok: false; error: string } {
+function expandReports(hmInputs: string[], index: PersonIndex, payload: OrgStructurePayload | null, showPeopleNames: boolean): { ok: true; ids: string[] } | ScopeRefusal {
   if (!payload || payload.nodes.length === 0) {
-    return { ok: false, error: 'include_reports needs a published organization chart (Settings → Organization structure). None is published.' };
+    return { ok: false, error: 'include_reports needs a published organization chart (Settings → Organization structure). None is published.', code: 'no_org_chart', param: 'include_reports' };
   }
   const ids = new Set<string>();
   for (const input of hmInputs) {
@@ -377,7 +383,7 @@ function expandReports(hmInputs: string[], index: PersonIndex, payload: OrgStruc
     const node = chartNodeFor(records, payload);
     if (!node) {
       const label = showPeopleNames ? `"${input}"` : 'That manager';
-      return { ok: false, error: `${label} is not in the organization chart, so include_reports cannot follow their reporting line.` };
+      return { ok: false, error: `${label} is not in the organization chart, so include_reports cannot follow their reporting line.`, code: 'not_in_org_chart', param: 'include_reports' };
     }
     for (const nodeId of orgScopeNodeIds(payload.nodes, node.id, 'all')) {
       for (const userId of orgMatchIds(payload.matches[nodeId])) {
@@ -399,7 +405,7 @@ function expandReports(hmInputs: string[], index: PersonIndex, payload: OrgStruc
 // Departments and requisitions
 // ─────────────────────────────────────────────────────────────
 
-function resolveDepartments(inputs: string[], requisitions: Requisition[]): { ok: true; functions: string[]; costCenters: string[]; echo: DepartmentEcho[] } | { ok: false; error: string } {
+function resolveDepartments(inputs: string[], requisitions: Requisition[]): { ok: true; functions: string[]; costCenters: string[]; echo: DepartmentEcho[] } | ScopeRefusal {
   const functions = new Map<string, string>();
   const costCenters = new Map<string, string>();
   for (const req of requisitions) {
@@ -417,15 +423,15 @@ function resolveDepartments(inputs: string[], requisitions: Requisition[]): { ok
     if (fn) { fnValues.push(fn); echo.push({ input, field: 'function', value: fn }); continue; }
     if (cc) { ccValues.push(cc); echo.push({ input, field: 'cost_center', value: cc }); continue; }
     const closest = closestMatches(input, [...new Set([...functions.values(), ...costCenters.values()])]);
-    return { ok: false, error: `No department or cost center matched "${input}".${closest.length ? ` Closest: ${closest.join(', ')}` : ''}` };
+    return { ok: false, error: `No department or cost center matched "${input}".${closest.length ? ` Closest: ${closest.join(', ')}` : ''}`, code: 'unknown_department', param: 'departments' };
   }
   if (fnValues.length && ccValues.length) {
-    return { ok: false, error: 'departments mixed Greenhouse departments with cost centers. Give one kind at a time: the two filters would otherwise have to both hold on every requisition.' };
+    return { ok: false, error: 'departments mixed Greenhouse departments with cost centers. Give one kind at a time: the two filters would otherwise have to both hold on every requisition.', code: 'mixed_department_kinds', param: 'departments' };
   }
   return { ok: true, functions: [...new Set(fnValues)], costCenters: [...new Set(ccValues)], echo };
 }
 
-function resolveReqIds(inputs: string[], requisitions: Requisition[]): { ok: true; reqIds: Set<string>; echo: ReqEcho[] } | { ok: false; error: string } {
+function resolveReqIds(inputs: string[], requisitions: Requisition[]): { ok: true; reqIds: Set<string>; echo: ReqEcho[] } | ScopeRefusal {
   const index = new Map<string, Requisition>();
   const put = (key: unknown, req: Requisition) => {
     if (key === null || key === undefined) return;
@@ -446,7 +452,7 @@ function resolveReqIds(inputs: string[], requisitions: Requisition[]): { ok: tru
     if (!input || !input.trim()) continue;
     const key = normalizedText(input);
     const req = index.get(key) ?? (/^\d+$/.test(key) ? index.get(`gh-job-${key}`) : undefined);
-    if (!req) return { ok: false, error: `No requisition matched "${input}". Give a JR number, a Greenhouse job id or a PlatoVue req id.` };
+    if (!req) return { ok: false, error: `No requisition matched "${input}". Give a JR number, a Greenhouse job id or a PlatoVue req id.`, code: 'unknown_requisition', param: 'req_ids' };
     reqIds.add(req.req_id);
     echo.push({ input, req_id: req.req_id, req_number: req.req_number ?? null });
   }
@@ -463,16 +469,18 @@ export function resolveScope(input: ScopeInput, ctx: ScopeContext): ScopeResult 
   // Dates first: cheap, and a bad date should not depend on anything else.
   let dateRange: DateRange;
   if (input.start_date || input.end_date) {
-    if (!input.start_date || !input.end_date) return { ok: false, error: 'Give both start_date and end_date (YYYY-MM-DD).' };
+    if (!input.start_date || !input.end_date) return { ok: false, error: 'Give both start_date and end_date (YYYY-MM-DD).', code: 'invalid_date', param: input.start_date ? 'end_date' : 'start_date' };
     let start: { start: Date; end: Date };
     let end: { start: Date; end: Date };
+    let param: 'start_date' | 'end_date' = 'start_date';
     try {
       start = zonedDayBounds(input.start_date, timezone);
+      param = 'end_date';
       end = zonedDayBounds(input.end_date, timezone);
     } catch (error) {
-      return { ok: false, error: (error as Error).message };
+      return { ok: false, error: (error as Error).message, code: 'invalid_date', param };
     }
-    if (start.start.getTime() > end.end.getTime()) return { ok: false, error: 'start_date is after end_date.' };
+    if (start.start.getTime() > end.end.getTime()) return { ok: false, error: 'start_date is after end_date.', code: 'invalid_date_range', param: 'start_date' };
     dateRange = { startDate: start.start, endDate: end.end };
   } else {
     dateRange = defaultDateRange(ctx.now, timezone, input.period === 'last_365d' ? 365 : 90);
@@ -488,7 +496,7 @@ export function resolveScope(input: ScopeInput, ctx: ScopeContext): ScopeResult 
   let hiringManagerIds = hms.ids;
   const includeReports = !!input.include_reports;
   if (includeReports) {
-    if (hms.ids.length === 0) return { ok: false, error: 'include_reports needs at least one hiring manager.' };
+    if (hms.ids.length === 0) return { ok: false, error: 'include_reports needs at least one hiring manager.', code: 'hiring_manager_required', param: 'hiring_managers' };
     const expanded = expandReports((input.hiring_managers ?? []).filter(v => v && v.trim()), index, ctx.orgStructure, ctx.showPeopleNames);
     if (!expanded.ok) return expanded;
     hiringManagerIds = [...new Set([...hms.ids, ...expanded.ids])];

@@ -5,12 +5,13 @@ import { CalendarX2, MousePointerClick, ShieldCheck } from 'lucide-react';
  * Three promises the app keeps, each backed by how it works: every number
  * opens the rows it counts (the shared evidence drawer), missing dates stay
  * missing (the data truth rule), and candidate names stay out of what
- * leaves the workspace, as the privacy policy says it.
+ * leaves the workspace, as the privacy policy says it (what someone types
+ * into a question is sent as typed, so the line says what PlatoVue adds).
  */
 const ITEMS = [
   { Icon: MousePointerClick, text: 'Tap or click a count to see the records behind it.' },
   { Icon: CalendarX2, text: 'A missing date shows as N/A. We never fill one in.' },
-  { Icon: ShieldCheck, text: 'Candidate names never go to AI tools, shared links, or downloads.' },
+  { Icon: ShieldCheck, text: 'PlatoVue never adds candidate names to AI requests, shared links, or downloads.' },
 ];
 
 export function TrustStrip() {

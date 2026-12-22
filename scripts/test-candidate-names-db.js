@@ -5,7 +5,7 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 const os = require('os');
 
-const database = `proddash_names_${process.pid}_${Date.now()}`;
+const database = `platovue_names_${process.pid}_${Date.now()}`;
 const connection = ['--host=/tmp', '--port=5432', `--username=${os.userInfo().username}`];
 const environment = { ...process.env, PGHOST: '/tmp', PGPORT: '5432' };
 for (const key of ['PGSERVICE', 'PGSERVICEFILE', 'PGHOSTADDR', 'PGDATABASE', 'PGOPTIONS']) delete environment[key];

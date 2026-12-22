@@ -9,6 +9,9 @@ import { DEFAULT_HM_RULES } from '../../config/hmRules';
 import { QUALITY_WEEKS, RECENT_WEEKS } from '../../types/recruiterProductivityTypes';
 import { DEFAULT_WORKLOAD_CONFIG } from '../../types/workloadTypes';
 import { ENTITY_PANEL_HELP } from './entities';
+import { helpText, type PanelHelp } from '../panelHelp';
+import { openReqThresholds } from '../../services/openReqThresholds';
+import { ABANDONED_STAGE_DAYS } from '../../services/reqHealthService';
 import { DEFAULT_HYGIENE_SETTINGS, reqHealthSettingsFor } from '../../types/dataHygieneTypes';
 import { STALE_ACTION_DAYS } from '../../types/commandCenterTypes';
 import { TARGET_STATE_LABEL } from '../../components/v2/targetVocabulary';
@@ -28,6 +31,30 @@ export const COMMAND_CENTER_PANEL_HELP = {
   // time-to-fill line is a fixed 45 days there, not the org's target.
   bottlenecks: `A row shows only when something is off. Zombie reqs: any open req with no candidate activity for ${DEFAULT_HYGIENE_SETTINGS.zombieThresholdDays}+ days. Stalled reqs (no candidate activity for ${stalledRule()}): ${STALLED_SEVERITY_RULE}; 2 or fewer are not listed. Time to fill: a median over 45 days. Offer accept rate: under ${Math.round(QUALITY_TARGETS.acceptHealthy * 100)}%, critical under ${Math.round(QUALITY_TARGETS.acceptCritical * 100)}%. Hiring managers who own a req in your filters: ${HM_BOTTLENECK_RULE}.`,
 } as const;
+
+const OPEN_REQ_DEFAULTS = openReqThresholds(undefined);
+
+/**
+ * The first visit's "Roles that need you" (FirstVisitRoles, in the Where to
+ * start card): its "?" and its part of the page's help. The list is the
+ * phone's Today list (phoneBriefService attentionRoles, cut at
+ * BRIEF_LIST_TOP); the rules are Open Req Status's, at their defaults.
+ */
+export const FIRST_VISIT_ROLES_HELP: PanelHelp = {
+  lead: 'The open roles that need a move first, by the Open Req Status rules.',
+  points: [
+    `A role is listed when no application has moved stage in ${OPEN_REQ_DEFAULTS.movementBusinessDays} weekdays, or a stage's median wait runs past ${OPEN_REQ_DEFAULTS.stageAgeRatio}× its usual time.`,
+    'Most candidates waiting past the usual time first, then the weakest pipeline. The phone\'s Today lists the same roles.',
+    'A line opens who is waiting, close to an offer or parked, and the role\'s openings. The count opens every role listed.',
+  ],
+  details: [
+    `The weekdays and the ratio are this workspace's Open Req Status settings; ${OPEN_REQ_DEFAULTS.movementBusinessDays} and ${OPEN_REQ_DEFAULTS.stageAgeRatio}× are the defaults.`,
+    `Parked: ${ABANDONED_STAGE_DAYS} days or more in the stage with nothing booked.`,
+    'Paused roles and review queues are left out.',
+    'While Greenhouse is still sending interviews, no role is listed: missing interviews would hide the waits.',
+    'For roles synced from Greenhouse only the stage-wait rule applies: Greenhouse keeps first sightings, not every stage move, so a quiet stretch is not proof nothing moved.',
+  ],
+};
 
 /**
  * The page's help, in the four-section format every other page uses. Built
@@ -51,6 +78,7 @@ export function commandCenterHelp(ttfTargetDays: number): SubViewHelpContent {
       'Hiring runway: Short means the hires due inside the horizon fall below the openings, and by how many.',
       `Actions: ${COMMAND_CENTER_PANEL_HELP.actions}`,
       `Bottlenecks & risks: ${COMMAND_CENTER_PANEL_HELP.bottlenecks}`,
+      `Roles that need you (first visit, in the Where to start card): ${helpText(FIRST_VISIT_ROLES_HELP)}`,
       'Pipeline funnel: candidates who applied in the range, counted at every stage they reached or passed; the Cohort/Today switch changes the population to everyone in the pipeline today. Its "of them, hired" are those applicants hired whenever it happened, so it differs from Hires, which counts hires dated in the range.',
     ],
     watchOutFor: [

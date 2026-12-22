@@ -1,14 +1,23 @@
 // onboarding-emails
 //
 // The welcome email a new workspace's creator gets, and one reminder two days
-// later if the workspace is still empty (compose.ts has the rules and words).
+// later if the workspace has none of its own data yet: empty, or holding only
+// example data. And "Your Greenhouse data is in PlatoVue" to the admin who
+// connected Greenhouse, once its first sync has the jobs and applications in
+// (compose.ts has the rules and words).
 //
 //   POST /functions/v1/onboarding-emails
-//     header x-gh-cron-secret: <GH_CRON_SECRET>   (the insert trigger, the hourly sweep), or
+//     header x-gh-cron-secret: <GH_CRON_SECRET>   (the insert trigger, the sweeps), or
 //     Authorization: Bearer <a super admin's JWT>
 //     body { kind: 'welcome', organization_id: uuid, dry_run?: boolean }
 //        | { kind: 'nudge_sweep', dry_run?: boolean }
-//        | { kind: 'welcome' | 'nudge', test_to_self: true, workspace_name?: string }
+//        | { kind: 'gh_ready_sweep', dry_run?: boolean }
+//        | { kind: 'welcome' | 'nudge' | 'gh_ready', test_to_self: true, workspace_name?: string }
+//
+// gh_ready_sweep (every 10 minutes, posted by pg_cron only while some
+// connection made in the last 7 days has no gh_ready ledger row) looks at
+// those connections: the email goes to gh_integrations.created_by, the admin
+// who connected, once jobs and applications have finished their first pull.
 //
 // The wording is the onboarding_email_templates row for the kind (migration
 // 127; platform super admins edit it on the Organizations page). Without a
@@ -37,7 +46,7 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildCorsHeaders } from '../_shared/cors.ts';
 import { isDelegatedToken } from '../_shared/delegatedToken.ts';
-import { composeOnboardingEmail, isDue, NUDGE_AFTER_HOURS, NUDGE_WINDOW_HOURS, type OnboardingKind, type OnboardingOrg, type OnboardingTemplate } from './compose.ts';
+import { composeOnboardingEmail, GH_READY_RESOURCES, GH_READY_WINDOW_HOURS, ghReadyDecision, hasOwnData, isDue, isOnboardingKind, NUDGE_AFTER_HOURS, NUDGE_WINDOW_HOURS, type GhSyncRow, type OnboardingKind, type OnboardingOrg, type OnboardingTemplate } from './compose.ts';
 
 const ALLOW_HEADERS = 'authorization, x-client-info, apikey, content-type, x-gh-cron-secret';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -124,7 +133,7 @@ serve(async (req: Request) => {
   // No ledger row, no workspace, and not gated on ONBOARDING_EMAILS_ENABLED.
   if (body?.test_to_self === true) {
     if (scheduled || !caller) return json({ error: 'forbidden' }, 403);
-    if (body?.kind !== 'welcome' && body?.kind !== 'nudge') return json({ error: 'kind_required' }, 400);
+    if (!isOnboardingKind(body?.kind)) return json({ error: 'kind_required' }, 400);
     if (!caller.email) return json({ error: 'no_caller_email' }, 400);
     const kind: OnboardingKind = body.kind;
     const given = typeof body?.workspace_name === 'string' ? body.workspace_name.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
@@ -145,7 +154,21 @@ serve(async (req: Request) => {
     if (kind === 'nudge') {
       const { data: anyReq, error } = await admin.from('requisitions').select('req_id').eq('organization_id', org.id).limit(1);
       if (error) return { organization_id: org.id, kind, result: 'reqs_failed' };
-      hasData = (anyReq ?? []).length > 0;
+      const anyRequisition = (anyReq ?? []).length > 0;
+      let exampleDataAt: string | null = null;
+      let greenhouseConnected = true;
+      if (anyRequisition) {
+        // Read on their own, so a database without migration 133's column
+        // answers "not example data" and the reminder works as before.
+        const { data: flag, error: flagError } = await admin.from('organizations').select('example_data_at').eq('id', org.id).maybeSingle();
+        exampleDataAt = !flagError && typeof flag?.example_data_at === 'string' ? flag.example_data_at : null;
+        if (exampleDataAt) {
+          const { data: gh, error: ghError } = await admin.from('gh_integrations').select('id').eq('organization_id', org.id).limit(1);
+          // A failed check counts as connected: no reminder, as before.
+          greenhouseConnected = !!ghError || (gh ?? []).length > 0;
+        }
+      }
+      hasData = hasOwnData({ anyRequisition, exampleDataAt, greenhouseConnected });
     }
     if (!isDue(kind, org, { now, creatorIsSuperAdmin: !!org.created_by && superIds.has(org.created_by), hasData })) {
       return { organization_id: org.id, kind, result: 'not_due' };
@@ -153,6 +176,11 @@ serve(async (req: Request) => {
     const { data: creator } = await admin.auth.admin.getUserById(org.created_by);
     const to = creator?.user?.email ?? null;
     if (!to) return { organization_id: org.id, kind, result: 'no_creator_email' };
+    return deliver(kind, org, to);
+  }
+
+  /** Dry run: what would go. Otherwise claim the ledger row first; only the call that inserted it sends. */
+  async function deliver(kind: OnboardingKind, org: OnboardingOrg, to: string): Promise<Outcome & { preview?: unknown }> {
     const template = await loadTemplate(admin, kind);
     const email = composeOnboardingEmail(kind, org, appUrl, template);
     if (dryRun) {
@@ -172,6 +200,25 @@ serve(async (req: Request) => {
     return { organization_id: org.id, kind, result: sent.id ? 'sent' : (sent.error ?? 'send_failed') };
   }
 
+  /** "Your Greenhouse data is in PlatoVue" for one connection, to the admin who made it. */
+  async function handleGhReady(integration: { organization_id: string; created_at: string; created_by: string | null }): Promise<Outcome & { preview?: unknown }> {
+    const kind: OnboardingKind = 'gh_ready';
+    const orgId = integration.organization_id;
+    const { data: ledger, error: ledgerError } = await admin.from('onboarding_emails').select('kind').eq('organization_id', orgId).eq('kind', kind).maybeSingle();
+    if (ledgerError) return { organization_id: orgId, kind, result: 'ledger_failed' };
+    const { data: org, error: orgError } = await admin.from('organizations').select('id, name, created_at, created_by, deleted_at').eq('id', orgId).maybeSingle();
+    if (orgError) return { organization_id: orgId, kind, result: 'org_failed' };
+    const { data: rows, error: syncError } = await admin.from('gh_sync_state')
+      .select('resource, status, sync_mode, started_at, completed_at').eq('organization_id', orgId).in('resource', [...GH_READY_RESOURCES]);
+    if (syncError) return { organization_id: orgId, kind, result: 'sync_state_failed' };
+    const decision = ghReadyDecision({ now, org: org ?? null, integration, syncRows: (rows ?? []) as GhSyncRow[], alreadySent: !!ledger, superAdminIds: superIds });
+    if (decision !== 'due') return { organization_id: orgId, kind, result: decision === 'already_sent' ? 'already_sent' : 'not_due' };
+    const { data: connector } = await admin.auth.admin.getUserById(integration.created_by);
+    const to = connector?.user?.email ?? null;
+    if (!to) return { organization_id: orgId, kind, result: 'no_connector_email' };
+    return deliver(kind, org as OnboardingOrg, to);
+  }
+
   const outcomes: Outcome[] = [];
   if (body?.kind === 'welcome') {
     const orgId = typeof body?.organization_id === 'string' && UUID.test(body.organization_id) ? body.organization_id : null;
@@ -187,6 +234,14 @@ serve(async (req: Request) => {
       .gte('created_at', from).lte('created_at', to).is('deleted_at', null).limit(200);
     if (error) return json({ error: 'orgs_failed' }, 500);
     for (const org of (orgs ?? []) as OnboardingOrg[]) outcomes.push(await handle('nudge', org));
+  } else if (body?.kind === 'gh_ready_sweep') {
+    const from = new Date(now.getTime() - GH_READY_WINDOW_HOURS * 3_600_000).toISOString();
+    const { data: integrations, error } = await admin.from('gh_integrations').select('organization_id, created_at, created_by')
+      .gte('created_at', from).limit(200);
+    if (error) return json({ error: 'integrations_failed' }, 500);
+    for (const integration of (integrations ?? []) as { organization_id: string; created_at: string; created_by: string | null }[]) {
+      outcomes.push(await handleGhReady(integration));
+    }
   } else {
     return json({ error: 'kind_required' }, 400);
   }

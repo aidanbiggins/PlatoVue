@@ -23,6 +23,9 @@ import { createCommandCenterEvidence } from '../assistantEvidenceCommandCenter';
 import { evidenceLookup } from '../evidenceRows';
 import type { OutcomeEvidenceContext } from '../outcomeEvidence';
 import type { AskFactPack } from '../../types/askTypes';
+import { attentionRolesSection, withAttentionRolesSection } from '../askAttentionRoles';
+import type { PhoneRole } from '../phoneBriefService';
+import type { OpenReqRow, OperationalSignal } from '../openReqStatusService';
 import type { OutcomeIds } from '../../types/metrics';
 import {
   CandidateDisposition,
@@ -278,6 +281,50 @@ describe('createWorkspaceEvidence', () => {
     const { pack } = setup();
     const json = JSON.stringify(pack);
     for (const id of ['H1', 'H2', 'D1', 'P1', 'A1']) expect(json).not.toContain(`"${id}"`);
+  });
+});
+
+describe('the roles needing attention (the /ask canvas)', () => {
+  // A brief as useEntityBrief answers it: REQ-1 has a stage running long at
+  // Screen (A1, A2 there; A3 at Onsite), REQ-2 has no recorded movement, REQ-3 is fine.
+  const ctx = context([cand('B1', { req_id: 'REQ-2' }), cand('B2', { req_id: 'REQ-2', current_stage: CanonicalStage.ONSITE })]);
+  const active = (reqId: string) => ctx.candidates.filter(c => c.req_id === reqId && c.disposition === CandidateDisposition.Active && !c.offer_extended_at);
+  const finding = (id: string, title: string, count: number, stage?: string): OperationalSignal => ({
+    id, title, detail: 'detail', count, action: 'action',
+    ...(stage ? { stageAging: { stage, medianAge: 50, oldestAge: 55, usualDays: 10, ratio: 1.5, cohort: 'c', sampleSize: 40, periodStart: '', periodEnd: '' } } : {}),
+  });
+  const role = (reqId: string, condition: OpenReqRow['condition'], signals: OperationalSignal[]): PhoneRole => ({
+    row: { req: ctx.requisitions.find(r => r.req_id === reqId) ?? req({ req_id: reqId, req_title: 'Analyst' }), condition, signals, applications: active(reqId), movementBusinessDays: 3 } as unknown as OpenReqRow,
+    health: { tone: 'neutral', label: '' }, waiting: [], closeToOffer: [], parked: [],
+  } as unknown as PhoneRole);
+  const brief = {
+    roles: [
+      role('REQ-1', 'Needs attention', [finding(`stage-aging:${CanonicalStage.SCREEN}`, 'Screen: longer than the historical comparison', 2, CanonicalStage.SCREEN)]),
+      role('REQ-2', 'Needs attention', [finding('no-movement', 'No recorded stage movement', 2)]),
+      role('REQ-3', 'No detected issues', []),
+    ],
+  };
+  const pack = withAttentionRolesSection(buildSimpleFactPack(ctx), attentionRolesSection(brief));
+  const evidence = (attentionBrief: typeof brief | null) => createWorkspaceEvidence({
+    pack, getLedger: () => buildAskEvidenceLedger(ctx), candidates: ctx.candidates, requisitions: ctx.requisitions, users: ctx.users, attentionBrief,
+  });
+
+  it('opens the roles and each finding\'s applications, adding up to the numbers Ask printed', () => {
+    const ev = evidence(brief);
+    const roles = opened(ev.forValue('attention_roles.count'));
+    expect(roles.count).toBe(2);
+    expect(roles.request.sections[0].requisitions?.map(r => r.reqId)).toEqual(['REQ-1', 'REQ-2']);
+    expect(opened(ev.forValue('attention_roles.open_roles')).count).toBe(3);
+
+    const stage = opened(ev.forValue('attention_roles.top[0].signals[0].count'));
+    expect(stage.request.sections[0].rows.map(row => row.candidateId).sort()).toEqual(['A1', 'A2']);
+    const quiet = opened(ev.forValue('attention_roles.top[1].signals[0].count'));
+    expect(quiet.request.sections[0].rows.map(row => row.candidateId).sort()).toEqual(['B1', 'B2']);
+  });
+
+  it('says where the rows are while there is no brief', () => {
+    expect(evidence(null).forValue('attention_roles.count')).toEqual({ kind: 'none', reason: expect.stringContaining('Open Req Status') });
+    expect(evidence(null).forValue('attention_roles.top[0].signals[0].count')).toMatchObject({ kind: 'none' });
   });
 });
 

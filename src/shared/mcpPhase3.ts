@@ -44,7 +44,7 @@ export interface LeaderShareInsertRow {
 
 export type LeaderShareInsertResult =
   | { ok: true; row: LeaderShareInsertRow; shareUrlPath: string; expiresAt: Date; title: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code: 'hiring_manager_required' | 'leader_link_failed'; param?: string };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -70,10 +70,10 @@ export function buildLeaderShareInsert(rows: QueryRows, scope: ScopeLike, option
   const hiringManagerIds = [...new Set(scope.hiringManagerIds)];
   const shareScope: LeaderShareScope = { rootId: null, depth: 'all', hiringManagerIds, filters: shareFilters(scope.filters) };
   if (!liveShareAllowed(shareScope)) {
-    return { ok: false, error: 'A leader link needs at least one hiring manager in scope (hiring_managers, with include_reports for a reporting line).' };
+    return { ok: false, error: 'A leader link needs at least one hiring manager in scope (hiring_managers, with include_reports for a reporting line).', code: 'hiring_manager_required', param: 'hiring_managers' };
   }
   const days: LeaderShareExpiryDays = options.expiryDays ?? (DEFAULT_SHARE_EXPIRY_DAYS as LeaderShareExpiryDays);
-  if (![7, 30, 90].includes(days)) return { ok: false, error: 'expiry_days must be 7, 30 or 90.' };
+  if (![7, 30, 90].includes(days)) return { ok: false, error: 'expiry_days must be 7, 30 or 90.', code: 'leader_link_failed', param: 'expiry_days' };
 
   const scoped = scopeRows(rows, scope);
   const filters: MetricFilters = { ...scope.filters, hiringManagerIds, useWeighted: false, normalizeByLoad: false };
@@ -92,7 +92,7 @@ export function buildLeaderShareInsert(rows: QueryRows, scope: ScopeLike, option
       asOf: options.now,
     });
   } catch (error) {
-    return { ok: false, error: `Could not build the leader view: ${(error as Error).message}` };
+    return { ok: false, error: `Could not build the leader view: ${(error as Error).message}`, code: 'leader_link_failed' };
   }
 
   // Real names here: the payload sanitizer pseudonymises every person when
@@ -102,7 +102,7 @@ export function buildLeaderShareInsert(rows: QueryRows, scope: ScopeLike, option
   try {
     payload = buildLeaderViewSharePayload({ pack, orgName: options.orgName, namesMasked: options.namesMasked, mode: 'live', scope: shareScope, people });
   } catch (error) {
-    return { ok: false, error: (error as Error).message };
+    return { ok: false, error: (error as Error).message, code: 'leader_link_failed' };
   }
   const token = generateShareToken(undefined, options.random);
   const expiresAt = new Date(options.now.getTime() + days * DAY_MS);
@@ -182,21 +182,30 @@ export function viewsFrom(preferences: unknown, orgId: string): SavedView[] {
  * The patch for `merge_user_preferences`. The RPC merges top-level keys only
  * (`preferences || patch`), so the whole `mcp_views` object is re-sent with
  * the one view upserted; other organizations' views ride along unchanged.
+ * Names match in any case, as every lookup does, so saving "Team-West"
+ * replaces a view saved as "team-west" instead of keeping both.
  */
 export function viewsPatch(existing: unknown, orgId: string, name: string, filters: ScopeInput, now: Date): { mcp_views: ViewsBlob } {
   const blob = viewsBlob(existing);
   const org = { ...(blob[orgId] ?? {}) };
+  for (const key of Object.keys(org)) if (key.toLowerCase() === name.toLowerCase()) delete org[key];
   org[name] = { name, filters: cleanScopeInput(filters), saved_at: now.toISOString() };
   return { mcp_views: { ...blob, [orgId]: org } };
 }
 
-/** The patch that removes one view; `removed` says whether it existed. */
-export function viewDeletePatch(existing: unknown, orgId: string, name: string): { patch: { mcp_views: ViewsBlob }; removed: boolean } {
+/**
+ * The patch that removes one view. Names match in any case, as every lookup
+ * does, so "Team-West" removes a view saved as "team-west". `removed` says
+ * whether it existed and `name` is the name it was stored under (the asked
+ * name when none matched). Views saved before names were case-insensitive can
+ * hold two spellings; the one spelled exactly as asked goes first.
+ */
+export function viewDeletePatch(existing: unknown, orgId: string, name: string): { patch: { mcp_views: ViewsBlob }; removed: boolean; name: string } {
   const blob = viewsBlob(existing);
   const org = { ...(blob[orgId] ?? {}) };
-  const removed = name in org;
-  delete org[name];
-  return { patch: { mcp_views: { ...blob, [orgId]: org } }, removed };
+  const stored = Object.prototype.hasOwnProperty.call(org, name) ? name : Object.keys(org).find(key => key.toLowerCase() === name.toLowerCase());
+  if (stored !== undefined) delete org[stored];
+  return { patch: { mcp_views: { ...blob, [orgId]: org } }, removed: stored !== undefined, name: stored ?? name };
 }
 
 /** A view's filters under the call's own: an explicit key always wins. */

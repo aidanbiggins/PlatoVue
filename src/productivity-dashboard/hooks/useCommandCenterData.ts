@@ -1,7 +1,7 @@
 // useCommandCenterData — pure data derivation hook for CommandCenterV2.
 // Extracted from CommandCenterV2.tsx to separate data computation from UI.
 
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useSyncExternalStore } from 'react';
 import { format, isWithinInterval } from 'date-fns';
 import type { Candidate, DashboardState } from '../types';
 import {
@@ -18,6 +18,8 @@ import { getFilteredReqsByHealth } from '../services/reqHealthSelectors';
 import { analyzeWorkload, DEFAULT_WORKLOAD_CONFIG } from '../services/lifecycleWorkloadService';
 import { interviewSittingsForView, observeScreenLoad } from '../services/screenLoad';
 import { generateUnifiedActionQueue, getOpenActions } from '../services/actionQueueService';
+import { getActionStatesVersion, subscribeActionStates } from '../services/actionStateCache';
+import { actionStatesDatasetId, useActionStateMember } from './useAccountActionStates';
 import { paceActions } from '../services/paceService';
 import { buildHMFactTables, storeHMInterviews } from '../services/hmFactTables';
 import { calculatePendingActions, buildHMReqRollups, buildHMRollups } from '../services/hmMetricsEngine';
@@ -62,13 +64,20 @@ export function useCommandCenterData(
   // The dataVersion is stable while the org's rows are: a reload that paints
   // the same data keeps the same key, so manual actions survive it. Only CSV
   // and demo imports (no dataVersion) fall back to the import timestamp.
-  const datasetId = useMemo(() => {
-    if (dataStore.dataVersion) return dataStore.dataVersion;
-    if (dataStore.lastImportAt) {
-      return `dataset_${dataStore.lastImportAt.getTime()}`;
-    }
-    return 'dataset_default';
-  }, [dataStore.dataVersion, dataStore.lastImportAt]);
+  const datasetId = useMemo(
+    () => actionStatesDatasetId({ dataVersion: dataStore.dataVersion, lastImportAt: dataStore.lastImportAt }),
+    [dataStore.dataVersion, dataStore.lastImportAt]
+  );
+
+  // ── Action states: the member's own, saved to the account ─────────
+  // Mark done lives on the account (actionStateStore, migration 134); the
+  // queue reads this browser's copy at once and repaints when the account's
+  // answer lands. The shell sets the member and reads the account
+  // (AppLayoutV2 → useAccountActionStates), so writes reach the account on
+  // every page; here the member only keys the queue's memo. No workspace
+  // (demo, signed out, tests): the dataset's old localStorage store, as before.
+  const actionStateScope = useActionStateMember();
+  const actionStatesVersion = useSyncExternalStore(subscribeActionStates, getActionStatesVersion, getActionStatesVersion);
 
   // ── Worker-computed data (off main thread) ──────────────────────
   // In production, the Worker computes reqHealth, pendingActions, hmMetrics,
@@ -264,7 +273,7 @@ export function useCommandCenterData(
       includeManualActions: true,
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workerCC?.pendingActions, workerCC?.pace, factTables, dataStore.users, dataStore.requisitions, datasetId, actionUpdateCounter]);
+  }, [workerCC?.pendingActions, workerCC?.pace, factTables, dataStore.users, dataStore.requisitions, datasetId, actionUpdateCounter, actionStateScope, actionStatesVersion]);
 
   // The action queue follows the master filters like everything else on the
   // screen: an action belongs to the req it is about, so only actions on reqs

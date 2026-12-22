@@ -1,5 +1,6 @@
 /**
- * The first screen: the positioning line, where the data comes from, the two
+ * The first screen: that it is open source and used at your own risk (the
+ * section below says what that means), the positioning line, where the data comes from, the two
  * ways in, one plain line on how to read the table, and Open req status itself,
  * loaded from the app on example data.
  * The H1 is the LCP element and paints in its final state.
@@ -7,7 +8,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { SIGN_IN_PATH, SIGN_UP_PATH } from '../landingLabels';
-import { BUTTON } from '../landingUi';
+import { BUTTON, CHIP, CHIP_IDLE } from '../landingUi';
 import { signupDoorsLine, useSignupDoors } from '../../../lib/signupDoors';
 import { DemoFrame } from '../DemoFrame';
 
@@ -17,6 +18,9 @@ export function Hero({ Demo }: { Demo: React.LazyExoticComponent<React.Component
     <section id="top" aria-labelledby="hero-h1" className="relative pb-8 pt-10 md:pt-20" data-hero>
       <div className="lp-container">
         <div className="mx-auto max-w-4xl text-center">
+          <a href="#open-source" className="mb-4 inline-flex min-h-[44px] items-center rounded-full no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+            <span className={`${CHIP} ${CHIP_IDLE} px-3 py-1 text-sm`}>Open source · Use at your own risk</span>
+          </a>
           <h1 id="hero-h1" className="lp-h1">
             <span className="text-muted-foreground">Your ATS holds your records.</span>{' '}
             <span>PlatoVue shows what to do next.</span>

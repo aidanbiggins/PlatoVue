@@ -15,28 +15,7 @@ import { useSignupDoors } from '../lib/signupDoors';
 import { isDevBypassAllowed, activateDevBypass } from '../lib/devBypass';
 import { Button, Notice } from '../productivity-dashboard/components/common/controls';
 import { LogoIcon } from './LogoIcon';
-
-// Sanitize returnUrl to prevent open redirect attacks
-// Only allows relative paths starting with /
-function sanitizeReturnUrl(url) {
-  if (!url) return '/';
-  if (
-    url.startsWith('//') ||
-    url.startsWith('http:') ||
-    url.startsWith('https:') ||
-    url.includes('://') ||
-    // eslint-disable-next-line no-script-url
-    url.startsWith('javascript:') ||
-    url.startsWith('data:')
-  ) {
-    console.warn('[Login] Blocked potentially malicious returnUrl:', url);
-    return '/';
-  }
-  if (!url.startsWith('/')) {
-    return '/' + url;
-  }
-  return url;
-}
+import { safeReturnUrl } from '../lib/safeReturnUrl';
 
 // ?mode=signup opens on "Create account" (the landing page links there);
 // ?mode=reset is where an emailed password reset link lands.
@@ -61,7 +40,7 @@ const Login = () => {
   // Email sign-up opens once the project confirms addresses by an emailed link.
   const doors = useSignupDoors();
 
-  const returnUrl = sanitizeReturnUrl(searchParams.get('returnUrl'));
+  const returnUrl = safeReturnUrl(searchParams.get('returnUrl'));
   const devBypassEnabled = isDevBypassAllowed();
 
   const finalRedirect = returnUrl !== '/' ? `?returnUrl=${encodeURIComponent(returnUrl)}` : '';
@@ -457,6 +436,12 @@ const Login = () => {
             {isSignup ? 'Sign in' : 'Create one'}
           </Button>
         </p>
+        {isSignup && (
+          <p className="mt-2 text-center text-xs text-muted-foreground" data-testid="signup-own-risk">
+            Free and open source, with no support or guarantees. Use it at your own risk.{' '}
+            <a href="/#open-source" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">What this means</a>
+          </p>
+        )}
       </>
       )}
 

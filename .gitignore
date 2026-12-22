@@ -61,6 +61,9 @@ fixtures/ingest-*.csv
 
 # Perf test artifacts
 test-results/
+
+# First-run check credentials (e2e/first-run.spec.ts, docs/first-run-check.md)
+e2e/.first-run.local.json
 docs/perf/run-*.md
 deno.lock
 /build-review

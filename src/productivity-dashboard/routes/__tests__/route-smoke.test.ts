@@ -198,7 +198,7 @@ describe('Route Smoke Tests', () => {
 
     it('should have all Settings routes in settings bucket', () => {
       const settingsRoutes = ROUTE_CONFIG.filter(r => r.bucket === 'settings');
-      expect(settingsRoutes.length).toBe(17);
+      expect(settingsRoutes.length).toBe(18);
       settingsRoutes.forEach(r => {
         expect(r.path).toMatch(/^\/settings\//);
       });

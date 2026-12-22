@@ -19,6 +19,7 @@ import type { MetricFilters } from '../types/metrics';
 import type { OrgStructurePayload } from '../types/orgStructure';
 import { transformRawData } from './rowTransform';
 import { applySourceFilter } from './sourceFilter';
+import { withoutUndoneOffers } from './undoneOffers';
 import { reviewQueueIds, withoutReviewQueues } from './requisitionPurpose';
 import { buildLeaderView, stripLeaderViewIds, LEADER_TTF_WINDOW_DAYS, type LeaderViewPack } from './leaderViewService';
 import type { LeaderShareScope } from './reportShareService';
@@ -61,8 +62,9 @@ export function buildLiveLeaderPack(live: LiveLeaderData): LeaderViewPack {
   const asOf = new Date(live.asOf);
   const config = liveConfig(live.config);
   // Review queues leave the rows first, as they do at the app's data
-  // boundary: their requisition, applications and events count nowhere.
-  const raw = withoutReviewQueues(transformRawData(live.requisitions, live.candidates, live.events, live.users), reviewQueueIds(config));
+  // boundary: their requisition, applications and events count nowhere. A move
+  // into Offer that was undone (withoutUndoneOffers) reaches no stage, as there.
+  const raw = withoutReviewQueues(withoutUndoneOffers(transformRawData(live.requisitions, live.candidates, live.events, live.users)), reviewQueueIds(config));
   const { requisitions, users } = raw;
   // The app hands its screens enriched, source-filtered rows. The share
   // function did the source normalization where the ATS labels are: each

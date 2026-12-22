@@ -1,4 +1,4 @@
-import type { OpenReqRow } from './openReqStatusService';
+import type { OpenReqRow, OperationalSignal } from './openReqStatusService';
 import { isOperationalSignal } from './openReqStatusService';
 import { CanonicalStage } from '../types/entities';
 import { PIPELINE_COLUMNS } from './openReqStageVisibility';
@@ -31,9 +31,14 @@ export function openReqPipelineCounts(row: OpenReqRow): number[] {
   return counts;
 }
 
+/** The finding a role's next step leads with: its first stage-aging finding, else its first other operational one. */
+export function openReqLeadSignal(row: Pick<OpenReqRow, 'signals'>): OperationalSignal | undefined {
+  return row.signals.find(item => item.id.startsWith('stage-aging:')) || row.signals.find(isOperationalSignal);
+}
+
 export function openReqNextAction(row: OpenReqRow): { label: string; evidence: string; section: 'overview' | 'pipeline' | 'openings' | 'data'; attention: boolean } {
   if (row.condition === 'Paused') return { label: 'Confirm reopening plan', evidence: 'Paused in the source', section: 'overview', attention: false };
-  const signal = row.signals.find(item => item.id.startsWith('stage-aging:')) || row.signals.find(isOperationalSignal);
+  const signal = openReqLeadSignal(row);
   const stageName = signal?.id.replace(/^stage-aging:/, '') || '';
   const stage = row.stages.find(item => item.name === stageName);
   if (signal) return {

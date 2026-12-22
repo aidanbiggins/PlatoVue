@@ -23,6 +23,7 @@ type EventType =
   | 'tab_error'
   | 'first_run_shown'
   | 'sample_data_loaded'
+  | 'sample_data_failed'
   | 'gh_connect_started'
   | 'gh_connect_succeeded'
   | 'gh_connect_failed'
@@ -30,7 +31,20 @@ type EventType =
   | 'csv_import_succeeded'
   | 'csv_import_failed'
   | 'gh_steps_copied'
-  | 'page_reloaded';
+  // The Greenhouse waiting screen, once per workspace: shown, and {minutes_since_connect} when jobs and applications are in.
+  | 'gh_first_sync_shown'
+  | 'gh_first_sync_ready'
+  // {source: demo | csv | gh, flagged_count}: the first visit's roles panel answered (FirstVisitRoles), once per person and org.
+  | 'first_value_shown'
+  // {kind: role | count | role_page}: a line, the count or a role page opened from that panel.
+  | 'first_value_opened'
+  | 'page_reloaded'
+  // {action: open | keep | tuck | restore, nav}: the sidebar fold (tabViewPayload NavFoldAction).
+  | 'nav_fold'
+  // {kind}: what was picked in the finder, never the query or the address.
+  | 'finder_pick'
+  // {wk, path_kind: role | command_center | other}: a link from the Monday email opened (lib/emailLink), once per link.
+  | 'email_link_opened';
 
 // ===== SESSION ID =====
 

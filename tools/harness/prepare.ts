@@ -1,10 +1,16 @@
-// Bundled by lib.mjs#importTs. A saved dump, prepared the way the app prepares org rows.
+// Bundled by lib.mjs#importTs. A saved dump as the browser's ingest leaves it: dates revived
+// and enriched, but NOT put through the data boundary (removed applications, undone offers,
+// review queues). Each build applies its own boundary in its provider, so a change to the
+// boundary shows up as a difference; applied here, both builds would get the new one.
 import '../../src/weekStart';
 import { readFileSync } from 'fs';
-import { prepareOrgRows } from '../../src/shared/prepareOrgRows';
+import { transformRawData } from '../../src/productivity-dashboard/services/rowTransform';
+import { runEnrichmentPipeline } from '../../src/productivity-dashboard/services/enrichment';
+import { liveConfig } from '../../src/productivity-dashboard/services/liveLeaderView';
 
 export function prepareFromDump(file: string) {
   const dump = JSON.parse(readFileSync(file, 'utf8'));
-  const p = prepareOrgRows(dump.raw, dump.config);
-  return { requisitions: p.requisitions, candidates: p.candidates, events: p.events, users: p.users, config: p.config, orgStructure: dump.orgStructure ?? null, loadedAt: dump.loadedAt };
+  const t = transformRawData(dump.raw.requisitions, dump.raw.candidates, dump.raw.events, dump.raw.users);
+  const e = runEnrichmentPipeline({ requisitions: t.requisitions, candidates: t.candidates, events: t.events, users: t.users });
+  return { requisitions: e.requisitions, candidates: e.candidates, events: t.events, users: e.users, config: liveConfig(dump.config), orgStructure: dump.orgStructure ?? null, loadedAt: dump.loadedAt };
 }

@@ -9,10 +9,14 @@
  * remembered in this browser and in the person's saved preferences, so it
  * does not come back on another device. It never renders on a login-free
  * share (those pages sit outside the shell).
+ *
+ * On the desktop Command Center the shell hands it the first visit's roles
+ * (FirstVisitRoles): the card leads with them and the role links fold under
+ * "New here? Pick your role". Everywhere else it is the card above.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
-import { IconButton } from '../common/controls';
+import { Disclosure, IconButton } from '../common/controls';
 import { PanelTitle } from './HeadingsV2';
 import { InAppLink } from './common/InAppLink';
 import { pageQuestion } from './pageMeta';
@@ -164,6 +168,12 @@ interface WhereToStartCardProps {
   onDismiss: () => void;
   /** A member an admin restricted: the card names pages they may not open, so it is not shown. */
   hidden?: boolean;
+  /**
+   * The first visit's "Roles that need you" (FirstVisitRoles), on the desktop
+   * Command Center only. With it the card leads with the roles and the
+   * pick-your-role links fold under it; Dismiss still hides the whole card.
+   */
+  roles?: React.ReactNode;
 }
 
 /** The page finder's shortcut as this platform writes it. */
@@ -172,7 +182,7 @@ const finderShortcut = (): string => {
   return /Mac|iPhone|iPad/i.test(platform) ? '⌘K' : 'Ctrl+K';
 };
 
-export function WhereToStartCard({ onGo, onOpenFinder, onDismiss, hidden = false }: WhereToStartCardProps) {
+export function WhereToStartCard({ onGo, onOpenFinder, onDismiss, hidden = false, roles }: WhereToStartCardProps) {
   const isMobile = useIsMobile();
   // On a phone the card is one line until the reader asks for the roles.
   const [expanded, setExpanded] = useState(false);
@@ -181,36 +191,9 @@ export function WhereToStartCard({ onGo, onOpenFinder, onDismiss, hidden = false
   const go = (target: FinderTarget) => { onGo(target); onDismiss(); };
   const openFinder = () => { onOpenFinder(); onDismiss(); };
 
-  if (isMobile && !expanded) {
-    return (
-      <section aria-label="Where to start" className="mb-4 flex items-center gap-1 rounded-lg border border-border bg-card pl-4" data-testid="where-to-start">
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          aria-expanded={false}
-          className="flex min-h-[44px] flex-1 items-center justify-between gap-2 rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          New here? Pick your role
-          <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        </button>
-        <IconButton aria-label="Dismiss Where to start" onClick={onDismiss}>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </IconButton>
-      </section>
-    );
-  }
-
-  return (
-    <section aria-labelledby="where-to-start-title" className="mb-4 rounded-lg border border-border bg-card p-4" data-testid="where-to-start">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <PanelTitle id="where-to-start-title">Where to start</PanelTitle>
-          <p className="mt-1 text-sm text-muted-foreground">Your data is in. Pick your role to see the page to open first.</p>
-        </div>
-        <IconButton aria-label="Dismiss Where to start" onClick={onDismiss}>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </IconButton>
-      </div>
+  // The pick-your-role links and the page finder: the whole card, or folded under the first visit's roles.
+  const links = (
+    <>
       <ul className="mt-3 divide-y divide-border/60">
         {ROWS.map(row => (
           <li key={row.role} className="flex flex-col gap-1 py-2 md:flex-row md:items-baseline md:gap-4">
@@ -245,6 +228,56 @@ export function WhereToStartCard({ onGo, onOpenFinder, onDismiss, hidden = false
           <span className="hidden md:inline">: <kbd className="rounded border border-border px-1.5 text-xs">{finderShortcut()}</kbd></span>
         </button>
       </div>
+    </>
+  );
+
+  if (isMobile && !expanded) {
+    return (
+      <section aria-label="Where to start" className="mb-4 flex items-center gap-1 rounded-lg border border-border bg-card pl-4" data-testid="where-to-start">
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          aria-expanded={false}
+          className="flex min-h-[44px] flex-1 items-center justify-between gap-2 rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          New here? Pick your role
+          <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        </button>
+        <IconButton aria-label="Dismiss Where to start" onClick={onDismiss}>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </IconButton>
+      </section>
+    );
+  }
+
+  if (roles && !isMobile) {
+    return (
+      <section aria-label="Where to start" className="mb-4 rounded-lg border border-border bg-card p-4" data-testid="where-to-start">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">{roles}</div>
+          <IconButton aria-label="Dismiss Where to start" onClick={onDismiss}>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </IconButton>
+        </div>
+        <Disclosure summary="New here? Pick your role" variant="inline" className="mt-2 border-t border-border/60 pt-2">
+          {links}
+        </Disclosure>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="where-to-start-title" className="mb-4 rounded-lg border border-border bg-card p-4" data-testid="where-to-start">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <PanelTitle id="where-to-start-title">Where to start</PanelTitle>
+          <p className="mt-1 text-sm text-muted-foreground">Your data is in. Pick your role to see the page to open first.</p>
+        </div>
+        <IconButton aria-label="Dismiss Where to start" onClick={onDismiss}>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </IconButton>
+      </div>
+      {links}
     </section>
   );
 }

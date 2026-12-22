@@ -37,5 +37,16 @@ describe('firstRunScreen', () => {
   it('never covers an org that has data', () => {
     expect(firstRunScreen({ ...base, hasData: true })).toBeNull();
     expect(firstRunScreen({ ...base, hasData: true, hasAtsIntegration: true, syncConnected: true })).toBeNull();
+    expect(firstRunScreen({ ...base, hasData: true, firstSyncPending: true })).toBeNull();
+  });
+
+  it('shows the waiting screen as soon as Connect Greenhouse hands over the first pull', () => {
+    // Before the integration re-read answers and before any sync-state row: not the uploader.
+    expect(firstRunScreen({ ...base, firstSyncPending: true })).toBe('greenhouse-sync');
+    expect(firstRunScreen({ ...base, hasAtsIntegration: true, firstSyncPending: true })).toBe('greenhouse-sync');
+    // Settings and an unsettled first load keep their own rules.
+    expect(firstRunScreen({ ...base, firstSyncPending: true, onSettings: true })).toBeNull();
+    expect(firstRunScreen({ ...base, firstSyncPending: true, initialLoadSettled: false })).toBeNull();
+    expect(firstRunScreen({ ...base, firstSyncPending: false })).toBe('uploader');
   });
 });

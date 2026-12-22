@@ -95,6 +95,7 @@ import type { NavItemMeta } from './NavCustomizer';
 import { pageQuestion } from './pageMeta';
 import { SidebarSectionFlyout, type FlyoutPage } from './SidebarSectionFlyout';
 import { calendarDays } from '../../../shared/calendarDays';
+import { markNavVia, type NavVia } from '../../services/tabViewPayload';
 
 // The editor carries the drag library; it loads only when someone customizes.
 const NavCustomizer = React.lazy(() => import('./NavCustomizer'));
@@ -404,12 +405,15 @@ export function AppSidebar({ activeTab, onTabChange, onNavigateToSubTab, activeS
     });
     const [removedOpen, setRemovedOpen] = React.useState(false);
 
-    const handleNavigation = (tabId: TabId) => {
+    // Every page opened from here is counted as reached from the sidebar (tab_view via).
+    const handleNavigation = (tabId: TabId, via: NavVia = 'sidebar') => {
+        markNavVia(via);
         onTabChange(tabId);
         if (isMobile) setOpenMobile(false);
     };
 
-    const handleSubTabClick = (subTabId: string) => {
+    const handleSubTabClick = (subTabId: string, via: NavVia = 'sidebar') => {
+        markNavVia(via);
         if (onNavigateToSubTab) onNavigateToSubTab(subTabId);
         if (isMobile) setOpenMobile(false);
     };
@@ -418,20 +422,20 @@ export function AppSidebar({ activeTab, onTabChange, onNavigateToSubTab, activeS
     // Velocity but not Bottlenecks sees "Velocity", with its question.
     const shownAs = (id: string) => foldLanding(id, pageOpen) ?? id;
 
-    const openPage = (id: string) => {
-        if (id === COMMAND_CENTER_ID) { handleNavigation('command-center'); return; }
+    const openPage = (id: string, via: NavVia = 'sidebar') => {
+        if (id === COMMAND_CENTER_ID) { handleNavigation('command-center', via); return; }
         // A folded page opens on the first of its views this person may open.
         const { bucket, id: key } = parseNavId(foldLanding(id, pageOpen) ?? id);
-        if (bucket === 'tab') handleNavigation(key as TabId); else handleSubTabClick(key);
+        if (bucket === 'tab') handleNavigation(key as TabId, via); else handleSubTabClick(key, via);
     };
 
-    /** A page in a section. The question it answers is its tooltip. */
-    const subPage = (id: string) => {
+    /** A page in a section (or in the Removed fold, `via` sidebar_fold). The question it answers is its tooltip. */
+    const subPage = (id: string, via: NavVia = 'sidebar') => {
         const meta = describeNavEntry(shownAs(id));
         return (
             <SidebarMenuSubItem key={id}>
                 <SidebarMenuSubButton
-                    onClick={() => openPage(id)}
+                    onClick={() => openPage(id, via)}
                     isActive={isActive(id)}
                     aria-current={isActive(id) ? 'page' : undefined}
                     title={meta.description}
@@ -446,7 +450,7 @@ export function AppSidebar({ activeTab, onTabChange, onNavigateToSubTab, activeS
     };
 
     /** A section's pages, in the order this person arranged them. */
-    const sectionPages = (entry: Extract<NavEntry, { kind: 'group' }>) => entry.items.map(subPage);
+    const sectionPages = (entry: Extract<NavEntry, { kind: 'group' }>) => entry.items.map(id => subPage(id));
 
     /** A page on the top level. On a phone the question reads under the name. */
     const topPage = (id: string) => {
@@ -492,7 +496,7 @@ export function AppSidebar({ activeTab, onTabChange, onNavigateToSubTab, activeS
                     label={group.beta ? `${group.label} (beta)` : group.label}
                     question={pageQuestion(entry.id)}
                     pages={pages}
-                    onSelect={openPage}
+                    onSelect={id => openPage(id)}
                     trigger={(
                         <SidebarMenuButton
                             isActive={groupHolds(entry)}
@@ -729,8 +733,8 @@ export function AppSidebar({ activeTab, onTabChange, onNavigateToSubTab, activeS
                                                                 {describeNavEntry(entry.id).label}
                                                             </span>
                                                         </SidebarMenuSubItem>,
-                                                        ...entry.items.map(subPage),
-                                                    ] : [subPage(entry.id)]))}
+                                                        ...entry.items.map(id => subPage(id, 'sidebar_fold')),
+                                                    ] : [subPage(entry.id, 'sidebar_fold')]))}
                                                 </SidebarMenuSub>
                                             </CollapsibleContent>
                                         </SidebarMenuItem>

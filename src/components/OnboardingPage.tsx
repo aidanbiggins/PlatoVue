@@ -7,37 +7,14 @@ import {
   createOrganization,
   type PendingInvite
 } from '../productivity-dashboard/services/organizationService';
-
-// Sanitize returnUrl to prevent open redirect attacks
-// Only allows relative paths starting with /
-function sanitizeReturnUrl(url: string | null): string {
-  if (!url) return '/';
-  // Block absolute URLs, protocol-relative URLs, and special protocols
-  if (
-    url.startsWith('//') ||
-    url.startsWith('http:') ||
-    url.startsWith('https:') ||
-    url.includes('://') ||
-    // eslint-disable-next-line no-script-url
-    url.startsWith('javascript:') ||
-    url.startsWith('data:')
-  ) {
-    console.warn('[sanitizeReturnUrl] Blocked potentially malicious returnUrl:', url);
-    return '/';
-  }
-  // Ensure it starts with /
-  if (!url.startsWith('/')) {
-    return '/' + url;
-  }
-  return url;
-}
+import { safeReturnUrl } from '../lib/safeReturnUrl';
 
 const OnboardingPage: React.FC = () => {
   // Get memberships directly from AuthContext - it already loaded them
   const { user, supabaseUser, refreshMemberships, switchOrganization, signOut, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const returnUrl = sanitizeReturnUrl(searchParams.get('returnUrl'));
+  const returnUrl = safeReturnUrl(searchParams.get('returnUrl'));
 
   const [loadingInvites, setLoadingInvites] = useState(true);
   const [invites, setInvites] = useState<PendingInvite[]>([]);

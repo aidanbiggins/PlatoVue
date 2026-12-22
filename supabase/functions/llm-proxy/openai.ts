@@ -24,6 +24,18 @@ export function isReasoningModel(model: string): boolean {
   return !isLegacyChatModel(model);
 }
 
+/**
+ * Extra completion tokens for the hidden thinking, which the provider counts
+ * against the caller's limit. A caller asks for room for its answer; without
+ * this a 4k limit can be spent thinking and end with no text. Unused room is
+ * not billed. Fine-tunes ("ft:…") sit on older models with small output caps.
+ */
+export const THINKING_ROOM = 8_000;
+
+export function thinkingRoom(model: string): number {
+  return isReasoningModel(model) && !/^ft:/i.test(model) ? THINKING_ROOM : 0;
+}
+
 /** The parameter a 400 names, when it names one. */
 export function rejectedParameter(status: number, data: { error?: { message?: string; param?: string } } | null): string | null {
   if (status !== 400 || !data?.error) return null;
@@ -89,7 +101,7 @@ export async function handleOpenAI(
 
   // Use the correct parameter name based on model
   if (usesMaxCompletionTokens(request.model)) {
-    requestBody.max_completion_tokens = maxTokens;
+    requestBody.max_completion_tokens = maxTokens + thinkingRoom(request.model);
   } else {
     requestBody.max_tokens = maxTokens;
   }

@@ -15,7 +15,7 @@ async function withFetch(responses: Array<{ status: number; body: unknown }>, ru
 }
 
 Deno.test('the Claude 5 family is never sent a temperature', async () => {
-  for (const model of ['claude-fable-5-1', 'claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001']) {
+  for (const model of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-fable-5-2', 'claude-haiku-5-5', 'claude-fable-5-1', 'claude-opus-5', 'claude-opus-4-8', 'claude-haiku-4-5-20251001', 'claude-opus-6']) {
     assert(omitsTemperature(model), `${model} exempt`);
     await withFetch([{ status: 200, body: OK }], async bodies => {
       const result = await handleAnthropic(request(model), 'sk-ant-test');
@@ -23,7 +23,7 @@ Deno.test('the Claude 5 family is never sent a temperature', async () => {
       assert(!('temperature' in bodies[0]), `${model} must not carry temperature`);
     });
   }
-  assert(!omitsTemperature('claude-3-5-sonnet-20241022'), 'older models keep it');
+  for (const model of ['claude-3-5-sonnet-20241022', 'claude-sonnet-4-20250514', 'claude-sonnet-4-6', 'claude-opus-4-5-20251101']) assert(!omitsTemperature(model), `${model} keeps it`);
 });
 
 Deno.test('a model that rejects temperature is retried once without it', async () => {
@@ -105,5 +105,46 @@ Deno.test('a provider that reports no cache counters yields zeros, not nulls', a
     const result = await handleAnthropic(withSystem('claude-fable-5-1', true), 'sk-ant-test');
     assert(result.usage.cached_input_tokens === 0, 'zero when unreported');
     assert(result.usage.cache_creation_input_tokens === 0, 'zero when unreported');
+  });
+});
+
+// ---- models that think before they write ------------------------------------
+
+const THOUGHT = { ...OK, content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: '{"answer":' }, { type: 'text', text: '"fine"}' }] };
+
+Deno.test('the answer is read from the text blocks, not from the first block', async () => {
+  await withFetch([{ status: 200, body: THOUGHT }], async () => {
+    const result = await handleAnthropic(request('claude-opus-5-6'), 'sk-ant-test');
+    assert(result.content === '{"answer":"fine"}', `got: ${result.content}`);
+    assert(result.finish_reason === 'stop', 'stop');
+  });
+});
+
+Deno.test('a thinking model gets room to think and the effort asked for; an older one gets neither', async () => {
+  for (const [model, max, effort] of [['claude-opus-5-6', 8064, 'low'], ['claude-haiku-4-5-20251001', 64, undefined], ['claude-sonnet-4-6', 64, undefined]] as const) {
+    await withFetch([{ status: 200, body: OK }], async bodies => {
+      await handleAnthropic({ ...request(model), reasoning_effort: 'low' }, 'sk-ant-test');
+      assert(bodies[0].max_tokens === max, `${model} max_tokens ${bodies[0].max_tokens}`);
+      assert((bodies[0].output_config as { effort?: string } | undefined)?.effort === effort, `${model} effort`);
+    });
+  }
+  await withFetch([{ status: 200, body: OK }], async bodies => {
+    await handleAnthropic(request('claude-opus-5-6'), 'sk-ant-test');
+    assert(!('output_config' in bodies[0]), 'no effort asked, none sent');
+  });
+});
+
+Deno.test('a model that rejects effort is asked again without it', async () => {
+  await withFetch([{ status: 400, body: { error: { message: 'This model does not support the effort parameter.' } } }, { status: 200, body: OK }], async bodies => {
+    const result = await handleAnthropic({ ...request('claude-opus-6'), reasoning_effort: 'low' }, 'sk-ant-test');
+    assert(bodies.length === 2 && !('output_config' in bodies[1]), 'retried without effort');
+    assert(result.content === '{"answer":"fine"}', 'answered');
+  });
+});
+
+Deno.test('a refusal is reported as one, with no fragment passed off as the answer', async () => {
+  await withFetch([{ status: 200, body: { ...OK, stop_reason: 'refusal' } }], async () => {
+    const result = await handleAnthropic(request('claude-opus-5-6'), 'sk-ant-test');
+    assert(result.finish_reason === 'error' && result.error?.code === 'refusal' && result.content === '', JSON.stringify(result));
   });
 });

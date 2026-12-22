@@ -8,7 +8,7 @@
 // it anyway, resend once without it and hand the answer back — the user's
 // question must not fail over a tuning parameter.
 
-import { adaptToRejection, handleOpenAI, isReasoningModel, rejectsTemperature } from '../openai.ts';
+import { adaptToRejection, handleOpenAI, isReasoningModel, rejectsTemperature, THINKING_ROOM } from '../openai.ts';
 import type { AiRequest } from '../types.ts';
 
 function assert(condition: unknown, message: string): void {
@@ -166,4 +166,18 @@ Deno.test('a response with no cached-token detail reports 0, not undefined', asy
     const result = await handleOpenAI(request('gpt-5.2'), 'sk-test');
     assert(result.usage.cached_input_tokens === 0, 'zero when the provider reports none');
   });
+});
+
+Deno.test('the hidden thinking gets its own room on top of the limit the caller asked for', async () => {
+  for (const [model, field, expected] of [
+    ['gpt-6-astra', 'max_completion_tokens', 64 + THINKING_ROOM],
+    ['o3-mini', 'max_completion_tokens', 64 + THINKING_ROOM],
+    ['gpt-4.1', 'max_tokens', 64],
+    ['ft:gpt-4o-mini:acme::abc', 'max_completion_tokens', 64],
+  ] as const) {
+    await withFetch([{ status: 200, body: OK_COMPLETION }], async bodies => {
+      await handleOpenAI(request(model), 'sk-test');
+      assert(bodies[0][field] === expected, `${model}: expected ${expected}, sent ${bodies[0][field]}`);
+    });
+  }
 });

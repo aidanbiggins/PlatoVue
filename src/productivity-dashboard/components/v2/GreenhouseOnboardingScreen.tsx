@@ -3,9 +3,13 @@ import { runBackfillLoop } from '../../services/greenhouseBackfillClient';
 import { invalidateCache } from '../../services/dataCache';
 import { supabase } from '../../../lib/supabase';
 import { CheckCircle2, Circle, Loader2, AlertTriangle, Settings } from 'lucide-react';
-import { Button } from '../common/controls';
+import { Button, Notice } from '../common/controls';
 import { PageTitle } from './HeadingsV2';
-import type { AtsSyncStatus, AtsSyncResource } from '../../hooks/useAtsSyncStatus';
+import type { AtsSyncStatus } from '../../hooks/useAtsSyncStatus';
+import { trackEvent } from '../../services/analyticsService';
+import { elapsedLabel, firstSyncStartedAt, firstTimeForOrg, minutesFromConnectToReady } from '../../services/ghFirstSync';
+import { recordFirstValueSource } from '../../services/firstValueSource';
+import { greenhouseSyncSteps } from './greenhouseSyncSteps';
 
 interface GreenhouseOnboardingScreenProps {
   sync: AtsSyncStatus;
@@ -19,26 +23,10 @@ interface GreenhouseOnboardingScreenProps {
   loadError?: string | null;
   onOpenSettings: () => void;
   header?: React.ReactNode;
-}
-
-// Order matches the backfill; copy is what the user gets, not the API name.
-const STEPS: Array<{ resource: AtsSyncResource['resource']; title: string; detail: string }> = [
-  { resource: 'users', title: 'People', detail: 'Recruiters and hiring managers, so every req has a real name on it' },
-  { resource: 'jobs', title: 'Reqs', detail: 'Open and closed jobs with levels, offices, functions, and comp bands' },
-  { resource: 'applications', title: 'Candidates', detail: 'Every application and where it stands. The largest pull; this is the slow part' },
-  { resource: 'scheduled_interviews', title: 'Interviews', detail: 'Dated stage entries for Screen, HM Screen, Onsite, and Final' },
-  { resource: 'scorecards', title: 'Feedback', detail: 'Interview scorecards, so hiring manager feedback latency is measured, not guessed' },
-  { resource: 'offers', title: 'Offers', detail: 'Offer dates, outcomes, and base pay against the req band' },
-];
-
-type StepState = 'done' | 'running' | 'waiting' | 'failed';
-
-function stateOf(r: AtsSyncResource | undefined, inProgress: boolean): StepState {
-  if (!r) return 'waiting';
-  if (r.status === 'completed') return 'done';
-  if (r.status === 'failed') return 'failed';
-  if (r.status === 'running' || r.status === 'paused') return inProgress ? 'running' : 'waiting';
-  return 'waiting';
+  /** Start the first pull on arrival: Connect Greenhouse just created the connection and handed it here. */
+  autoStart?: boolean;
+  /** The connect's warning (offers not visible), carried from Connect Greenhouse. */
+  connectWarning?: string | null;
 }
 
 /**
@@ -46,7 +34,7 @@ function stateOf(r: AtsSyncResource | undefined, inProgress: boolean): StepState
  * Walks the pull resource by resource with live counts, and loads the
  * dashboard on its own as soon as reqs and candidates have landed.
  */
-export function GreenhouseOnboardingScreen({ sync, orgId, onLoadData, loading, loadingStatus, loadError, onOpenSettings, header }: GreenhouseOnboardingScreenProps) {
+export function GreenhouseOnboardingScreen({ sync, orgId, onLoadData, loading, loadingStatus, loadError, onOpenSettings, header, autoStart = false, connectWarning = null }: GreenhouseOnboardingScreenProps) {
   // The pull is driven from a browser: chunks of ~25s, invoked until every
   // resource completes. If nothing is driving it, this screen can.
   const [driving, setDriving] = useState(false);
@@ -62,6 +50,43 @@ export function GreenhouseOnboardingScreen({ sync, orgId, onLoadData, loading, l
     setDriving(false);
   };
   useEffect(() => () => { cancelRef.current = true; }, []);
+
+  // Connect Greenhouse handed the first pull here: start it once.
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return;
+    autoStartedRef.current = true;
+    void continueSync();
+    // Once per mount; continueSync is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
+
+  // When Greenhouse was connected (gh_integrations.created_at, readable by
+  // members), for the minutes from the connection to the data being ready.
+  // Null until the read answers; { at: null } when it could not say.
+  const [connection, setConnection] = useState<{ at: Date | null } | null>(null);
+  useEffect(() => {
+    setConnection(null);
+    if (!supabase) { setConnection({ at: null }); return; }
+    let cancelled = false;
+    void (async () => {
+      let at: Date | null = null;
+      try {
+        const { data } = await supabase!.from('gh_integrations').select('created_at').eq('organization_id', orgId).maybeSingle();
+        const raw = (data as { created_at?: unknown } | null)?.created_at;
+        const parsed = typeof raw === 'string' ? new Date(raw) : null;
+        at = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+      } catch {
+        at = null;
+      }
+      if (!cancelled) setConnection({ at });
+    })();
+    return () => { cancelled = true; };
+  }, [orgId]);
+
+  useEffect(() => {
+    if (firstTimeForOrg('gh_first_sync_shown', orgId)) trackEvent('gh_first_sync_shown');
+  }, [orgId]);
 
   // What is actually in PlatoVue for this org, independent of what the last
   // pass touched. Cheap head-count queries; refreshed when a pass completes.
@@ -84,10 +109,39 @@ export function GreenhouseOnboardingScreen({ sync, orgId, onLoadData, loading, l
   }, [orgId, completionKey]);
 
   const byResource = new Map(sync.resources.map((r) => [r.resource, r]));
-  const steps = STEPS.map((s) => ({ ...s, row: byResource.get(s.resource), state: stateOf(byResource.get(s.resource), sync.inProgress) }));
+  const steps = greenhouseSyncSteps(sync);
   const doneCount = steps.filter((s) => s.state === 'done').length;
   const readyToLoad = steps.find((s) => s.resource === 'jobs')?.state === 'done' && steps.find((s) => s.resource === 'applications')?.state === 'done';
   const allDone = doneCount === steps.length;
+
+  // Elapsed time since the first pull started, read from the sync's own
+  // start times; never an estimate of what is left.
+  const startedAt = allDone ? null : firstSyncStartedAt(sync.resources);
+  const startedMs = startedAt?.getTime() ?? null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (startedMs === null) return;
+    setNow(Date.now());
+    const tick = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(tick);
+  }, [startedMs]);
+
+  // Jobs and applications are in: once per workspace, with the minutes from
+  // the connection to that moment (null when it cannot be known). Waits for
+  // the connection time's read so the minutes are not lost to a slow answer.
+  const readyRecordedRef = useRef(false);
+  useEffect(() => {
+    if (!readyToLoad || !connection || readyRecordedRef.current) return;
+    readyRecordedRef.current = true;
+    if (firstTimeForOrg('gh_first_sync_ready', orgId)) {
+      trackEvent('gh_first_sync_ready', { minutes_since_connect: minutesFromConnectToReady(sync.resources, connection.at) });
+    }
+  }, [readyToLoad, sync.resources, connection, orgId]);
+
+  const openDashboard = () => {
+    recordFirstValueSource(orgId, 'gh');
+    onLoadData();
+  };
 
   // Load once, automatically, the first time reqs + candidates are complete.
   const autoLoadedFor = useRef<string | null>(null);
@@ -96,7 +150,7 @@ export function GreenhouseOnboardingScreen({ sync, orgId, onLoadData, loading, l
     const key = byResource.get('applications')?.completedAt?.toISOString() ?? 'ready';
     if (autoLoadedFor.current === key) return;
     autoLoadedFor.current = key;
-    onLoadData();
+    openDashboard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readyToLoad, loading, loadError]);
 
@@ -127,10 +181,13 @@ export function GreenhouseOnboardingScreen({ sync, orgId, onLoadData, loading, l
               <p className="text-sm text-muted-foreground mt-1">{sub}</p>
             </div>
 
+            {connectWarning && <Notice tone="warning" className="mb-6">{connectWarning}</Notice>}
+
             {/* Overall progress */}
             <div className="mb-6">
               <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
                 <span>{doneCount} of {steps.length} complete</span>
+                {startedAt && <span className="tabular-nums" data-testid="gh-first-sync-elapsed">{elapsedLabel(startedAt, now)}</span>}
               </div>
               <div className="h-1.5 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
                 <div className="h-full bg-primary transition-[width] duration-700" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
@@ -219,7 +276,7 @@ export function GreenhouseOnboardingScreen({ sync, orgId, onLoadData, loading, l
               )}
               <Button
                 variant={!allDone && !sync.inProgress && !driving ? 'secondary' : 'primary'}
-                onClick={onLoadData}
+                onClick={openDashboard}
                 disabled={loading || !readyToLoad}
                 fullWidthOnMobile
                 title={readyToLoad ? 'Open the dashboard with what has loaded so far' : 'Available once reqs and candidates are in'}

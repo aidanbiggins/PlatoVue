@@ -234,7 +234,7 @@ describe('pipelineStageSignal (the stage gap rule, owner decision 2026-10-05)', 
     expect(signals.slice(0, 3).every(signal => signal.tone === 'success')).toBe(true);
     expect(signals[3]).toMatchObject({ tone: 'success' });
     expect(signals[3].covered).toBeUndefined();
-    expect(stageVolumeSentence(stages[0], signals[0])).toBe('Covered: the 10 people in Interview alone are enough to fill 1 opening (96% modelled chance, about 1.2 expected accepted offers). No more pipeline is needed in Review.');
+    expect(stageVolumeSentence(stages[0], signals[0])).toBe('Covered: the 10 people in Interview alone look like enough to fill 1 opening (96% modelled chance, about 1.2 expected accepted offers) if rates hold. Keep sourcing until an offer is accepted.');
   });
   it('explains a short stage with how many people would turn it green', () => {
     const stage = withVolume(stageAt('APPLIED', 'Review', 1, 0.1, 'Recruiter screen'), 'danger', 0.01);

@@ -16,6 +16,7 @@ import { Nav } from './sections/Nav';
 import { Hero } from './sections/Hero';
 import { Moment } from './sections/Moment';
 import { TrustStrip } from './sections/TrustStrip';
+import { OpenSource } from './sections/OpenSource';
 import { Closing } from './sections/Closing';
 import { Footer } from './sections/Footer';
 import { DemoTodayContext, halfHourOf } from './demo/demoClock';
@@ -53,7 +54,7 @@ function usePageClock(): Date {
 }
 
 export const LANDING_TITLE = 'PlatoVue · Your ATS holds your records. PlatoVue shows what to do next.';
-export const LANDING_DESCRIPTION = 'See every open role, interview, and hire, and what to do next. Free. Syncs with Greenhouse every 10 minutes. Imports CSV or Excel files from any other ATS.';
+export const LANDING_DESCRIPTION = 'See every open role, interview, and hire, and what to do next. Free. Open source. Syncs with Greenhouse every 10 minutes. Imports CSV or Excel files from any other ATS.';
 
 export function LandingPage() {
   const clock = usePageClock();
@@ -111,6 +112,7 @@ export function LandingPage() {
           skipTo="access"
         />
         <TrustStrip />
+        <OpenSource />
         <Closing />
       </main>
       <Footer />

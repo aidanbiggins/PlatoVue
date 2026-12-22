@@ -39,10 +39,10 @@ describe('priceForModel', () => {
   });
 
   it('falls back by family for an id the table does not carry', () => {
-    expect(priceForModel('claude-haiku-6-20270101')).toEqual({ input: 1, output: 5, cached_input: 0.1 });
-    expect(priceForModel('claude-opus-6')).toEqual({ input: 15, output: 75, cached_input: 1.5 });
-    expect(priceForModel('claude-fable-6')).toEqual({ input: 15, output: 75, cached_input: 1.5 });
-    expect(priceForModel('claude-sonnet-6')).toEqual({ input: 3, output: 15, cached_input: 0.3 });
+    expect(priceForModel('claude-haiku-6-20270101')).toEqual({ input: 0.1, output: 0.5, cached_input: 0.01 });
+    expect(priceForModel('claude-opus-6')).toEqual({ input: 4, output: 20, cached_input: 0.2 });
+    expect(priceForModel('claude-fable-6')).toEqual({ input: 8, output: 40, cached_input: 0.2 });
+    expect(priceForModel('claude-sonnet-6')).toEqual({ input: 2, output: 10, cached_input: 0.1 });
   });
 
   it('reads a mini or nano as the cheap tier, not its flagship', () => {
@@ -75,11 +75,11 @@ describe('estimateCost', () => {
   });
 
   it('bills cached input at the cached rate', () => {
-    // 1M input of which 1M cached, on claude-sonnet-5: 1M × 0.3 / 1M = 0.3
+    // 1M input of which 1M cached, on claude-sonnet-5: 1M × 0.2 / 1M = 0.2
     const cached = estimateCost('claude-sonnet-5', { input_tokens: 1_000_000, output_tokens: 0, cached_input_tokens: 1_000_000 });
     const fresh = estimateCost('claude-sonnet-5', { input_tokens: 1_000_000, output_tokens: 0 });
-    expect(cached).toBeCloseTo(0.3, 6);
-    expect(fresh).toBeCloseTo(3, 6);
+    expect(cached).toBeCloseTo(0.2, 6);
+    expect(fresh).toBeCloseTo(2, 6);
     expect(cached!).toBeLessThan(fresh!);
   });
 

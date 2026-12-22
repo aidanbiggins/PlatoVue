@@ -17,7 +17,8 @@ import { endOfDay, startOfWeek, subDays } from 'date-fns';
 import type { AskFactPack, IntentResponse, DeepLinkSpec } from '../productivity-dashboard/types/askTypes';
 import type { DashboardConfig } from '../productivity-dashboard/types/config';
 import type { MetricFilters } from '../productivity-dashboard/types/metrics';
-import { buildAnonymizationMaps } from '../productivity-dashboard/services/askFactPackService';
+import { buildAnonymizationMaps, checkFactPackForPII } from '../productivity-dashboard/services/askFactPackService';
+import { attentionRolesFromRows } from '../productivity-dashboard/services/askAttentionRoles';
 
 import { ALL_HANDLERS, handleDeterministicQuery, matchIntent } from '../productivity-dashboard/services/askIntentService';
 import { getNavigationPath } from '../productivity-dashboard/routes/routes';
@@ -40,7 +41,16 @@ export type { BlueprintQueryInput, BlueprintQueryResult, BlueprintAskResult } fr
 export { isBlueprintQuestion } from '../productivity-dashboard/services/blueprint/blueprintQuestion';
 
 export { loadOrgRows, prepareOrgRows };
-export { scopeRows, filteredPack, funnelWeekly, reqTable, funnelDefinitions, reqDefinitions, withTimezone, NO_DEPARTMENT } from './mcpQueries';
+/** The Command Center's action queue from rows (the metrics Worker runs the same steps): filteredPack puts it in every pack, so get_actions and Ask read it. */
+export { actionQueueFromRows, actionQueueInputs, actionQueueFromInputs, actionsInScope } from './actionQueueFromRows';
+export type { ActionQueueRows, ActionQueueInputs, ActionQueueInputOptions } from './actionQueueFromRows';
+/** The Monday email's content per member (item 3): the weekly digest builder reads it from the bundle. */
+export { weeklyDigestFor, digestWeekStart, checkWeeklyDigestForPII, streakWeeks, carryStreak, weekCleared, WEEKLY_DIGEST_VERSION } from './weeklyDigest';
+export type { DigestMember, PriorDigest, WeeklyDigestContent, WeeklyDigestResult, WeeklyDigestOptions } from './weeklyDigest';
+/** The Open Req odds' track record, for api/forecast-track-build.mjs. */
+export { buildStoredOddsTrackRecord } from './forecastTrackJob';
+export { orgTimezone } from './calendarDays';
+export { scopeRows, filteredPack, funnelWeekly, funnelWindow, reqTable, funnelDefinitions, reqDefinitions, withTimezone, NO_DEPARTMENT } from './mcpQueries';
 export { offersTable, dispositions, sourcePerformance, conversion, offerDefinitions, dispositionDefinitions, sourceDefinitions, conversionDefinitions, NO_REASON } from './mcpQueriesPhase2';
 export type { OfferRow, OfferStatus, OfferStatusFilter, OffersOptions, Disposition, DispositionsResult, SourceGroupBy, SourceGroupRow, SourcePerformanceResult, SourceConversion, ConversionResult, ConversionStep } from './mcpQueriesPhase2';
 export type { ScopeLike, QueryRows, FunnelWeekRow, FunnelGroup, FunnelWeeklyResult, FunnelWeeklyOptions, FunnelGroupBy, ReqRow, ReqTableOptions, ReqStatusFilter, ReqSort, ReqRisk } from './mcpQueries';
@@ -62,7 +72,7 @@ export type { LeaderShareScope, LeaderViewSharePayload, LeaderShareMode } from '
 /** The pack scopes the builder keeps per organization: the app's default window and a year. */
 export const PACK_SCOPES = ['last_90d', 'last_365d'] as const;
 export type PackScope = (typeof PACK_SCOPES)[number];
-export const BUILDER_VERSION = 'assistant-pack/1';
+export const BUILDER_VERSION = 'assistant-pack/2';
 
 /** The Monday the app's week helpers agree on; a bundle test asserts it (feedback: workers are their own bundle). */
 export function mondayOf(date: Date): Date {
@@ -94,7 +104,9 @@ export interface BuiltPack {
 /**
  * The browser path in one call: boundary rules (removed applications, review
  * queues, config merge, enrichment), then the pack over the scope's date
- * range with the HM friction and data-health inputs the Ask page passes.
+ * range with the HM friction and data-health inputs the Ask page passes,
+ * and the open roles needing attention as the phone's Today lists them
+ * (the Open Req build the browser's worker runs, at the pack's clock).
  * The PII gate result comes back with the pack; the builder refuses to store
  * a pack with violations.
  */
@@ -103,7 +115,7 @@ export function buildAssistantPack(input: BuildPackInput): BuiltPack {
   const dateRange = scopeDateRange(input.scope, input.now);
   // One path for every pack: the company-wide pack is the filtered pack with
   // no dimension filters (src/shared/mcpQueries.ts).
-  const { pack, violations } = filteredPack(prepared, {
+  const { pack } = filteredPack(prepared, {
     filters: { dateRange, useWeighted: false, normalizeByLoad: false },
     reqIds: null,
     hiringManagerIds: [],
@@ -111,7 +123,11 @@ export function buildAssistantPack(input: BuildPackInput): BuiltPack {
     showPeopleNames: false,
     timezone: 'UTC',
   }, { orgId: input.orgId, orgName: input.orgName, now: input.now, dateRangePreset: input.scope === 'last_365d' ? '365' : '90' });
-  return { pack, violations, bytes: JSON.stringify(pack).length };
+  // Measured 2026-12-21 (Jest, Node): 42 ms on the example company, 1.8 s on
+  // the 5,000-role / 100,000-application perf fixture, per scope.
+  const withAttention: AskFactPack = { ...pack, attention_roles: attentionRolesFromRows(prepared, input.now) };
+  // The gate runs again over the whole pack: the attention roles carry req titles too.
+  return { pack: withAttention, violations: checkFactPackForPII(withAttention), bytes: JSON.stringify(withAttention).length };
 }
 
 /** A question the outreach answer takes (Juicebox outreach, by person or by company). */

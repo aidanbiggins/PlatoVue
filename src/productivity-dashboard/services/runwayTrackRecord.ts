@@ -20,6 +20,8 @@ import type { ScreenSittings } from './screenLoad';
 
 const WEEK = 7 * 86_400_000;
 const DAY = 86_400_000;
+/** How long a track record replays past days before it stops; the days it scored stand. */
+export const TRACK_RECORD_BUDGET_MS = 3000;
 
 export interface RunwayTrackPoint {
   /** The Monday the forecast is replayed as of. */
@@ -71,7 +73,7 @@ export interface RunwayTrackRecordInput {
 }
 
 export function runwayTrackRecord(input: RunwayTrackRecordInput): RunwayTrackRecord {
-  const { requisitions, candidates, events, users, config, now, interviews, everyWeeks = 3, maxDays = 9, budgetMs = 3000, clock = () => Date.now() } = input;
+  const { requisitions, candidates, events, users, config, now, interviews, everyWeeks = 3, maxDays = 9, budgetMs = TRACK_RECORD_BUDGET_MS, clock = () => Date.now() } = input;
   const started = clock();
   const shortest = Math.min(...RUNWAY_HORIZON_OPTIONS);
   // The first replay day whose shortest horizon has fully passed, then back.

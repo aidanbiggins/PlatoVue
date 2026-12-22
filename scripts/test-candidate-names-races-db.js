@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { execFileSync, execFile } = require('node:child_process');
 
 const root = path.join(__dirname, '..');
-const database = `proddash_names_races_${process.pid}_${Date.now()}`;
+const database = `platovue_names_races_${process.pid}_${Date.now()}`;
 const connection = ['--host=/tmp', '--port=5432', `--username=${os.userInfo().username}`];
 const env = { ...process.env, PGHOST: '/tmp', PGPORT: '5432' };
 for (const key of ['PGSERVICE', 'PGSERVICEFILE', 'PGHOSTADDR', 'PGDATABASE', 'PGOPTIONS']) delete env[key];

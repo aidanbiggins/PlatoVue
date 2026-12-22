@@ -74,6 +74,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   'settings:org-settings': { question: 'Who is in this workspace, and what may they see?' },
   'settings:ai-settings': { question: 'Which AI provider and key does PlatoVue use?' },
   'settings:connected-apps': { question: 'Which apps may read my numbers?' },
+  'settings:weekly-email': { question: 'Do I get the Monday email?' },
   'settings:pilot-analytics': { question: 'Who is using PlatoVue, and how often?' },
 };
 

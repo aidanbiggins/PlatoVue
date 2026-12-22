@@ -2,6 +2,11 @@
  * Browser storage written before the candidate-names release could hold
  * names (import diagnostics samples, the legacy Ask cache, manual actions).
  * Purged once per browser on startup and on every sign-out.
+ *
+ * `platovue_action_states_<datasetId>` is the old per-dataset Mark done
+ * store, still wiped here. A member's done states now live on their account
+ * (actionStateStore), cached per member under `platovue_action_marks:` (ids
+ * and statuses only), which sign-out keeps.
  */
 export const LEGACY_PURGE_MARKER = 'platovue_storage_purge_v3';
 const LEGACY_PREFIXES = ['platovue_import_diagnostics', 'platovue_ask_cache', 'platovue_manual_actions', 'platovue_action_states'];

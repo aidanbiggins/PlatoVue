@@ -5,3 +5,7 @@
  */
 export const SIGN_UP_PATH = '/login?mode=signup';
 export const SIGN_IN_PATH = '/login';
+
+/** The public code (MIT). The landing's only links off the site. */
+export const SOURCE_URL = 'https://github.com/aidanbiggins/PlatoVue';
+export const LICENSE_URL = `${SOURCE_URL}/blob/main/LICENSE`;

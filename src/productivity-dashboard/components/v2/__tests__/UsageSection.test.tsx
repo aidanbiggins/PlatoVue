@@ -99,6 +99,9 @@ describe('usage helpers', () => {
     expect(describeActivity({ at: '', email: null, eventType: 'tab_view', detail: { tab: 'plan', subTab: 'on-track' } })).toBe('Viewed On-track plan');
     expect(describeActivity({ at: '', email: null, eventType: 'drill_down', detail: { type: 'kpi_ttf' } })).toBe('Drilled into kpi ttf');
     expect(describeActivity({ at: '', email: null, eventType: 'something_new', detail: {} })).toBe('something new');
+    expect(describeActivity({ at: '', email: null, eventType: 'email_link_opened', detail: { wk: '2026-12-14', path_kind: 'role' } })).toBe('Opened a role from the weekly email');
+    expect(describeActivity({ at: '', email: null, eventType: 'email_link_opened', detail: { wk: '2026-12-14', path_kind: 'command_center' } })).toBe('Opened Command Center from the weekly email');
+    expect(describeActivity({ at: '', email: null, eventType: 'email_link_opened', detail: { wk: null, path_kind: 'other' } })).toBe('Opened a link in the weekly email');
     expect(screenLabel('unknown-id')).toBe('unknown-id');
   });
 

@@ -220,7 +220,23 @@ export interface EvidenceRef {
 /** `scorecard`: one row per filed scorecard: when it was filed, the interview it answers (row.interview), who filed it and their recommendation (row.scorecard). */
 /** `stageScorecards`: one role's applications in one stage, a section per source: the date, the requisition and how each interview round went (row.interviewRounds). */
 /** `recording`: a recording tool's calls (section.recordings), not candidates: when, how long, the role, stage, panel, which Greenhouse interview it matched, and a link into the tool. */
-export type EvidenceShape = 'reason' | 'people' | 'reqSummary' | 'offer' | 'source' | 'hire' | 'outstandingOffer' | 'interview' | 'outreach' | 'rule' | 'upcomingInterview' | 'scorecard' | 'stageScorecards' | 'recording';
+/** `usageEvent`: an organization's own product events (section.usageEvents), not candidates: when, which event, and its fixed codes. Staff pages only. */
+export type EvidenceShape = 'reason' | 'people' | 'reqSummary' | 'offer' | 'source' | 'hire' | 'outstandingOffer' | 'interview' | 'outreach' | 'rule' | 'upcomingInterview' | 'scorecard' | 'stageScorecards' | 'recording' | 'usageEvent';
+
+/**
+ * One product event an organization's people recorded (product_analytics),
+ * as a staff readout counted it: never free text, only the event's fixed
+ * codes (error class, source, viewport), each as its key and value.
+ */
+export interface UsageEventEvidenceRow {
+  id: string;
+  /** When it was recorded. */
+  at: Date;
+  /** The event as the screen names it ("Example data failed"). */
+  label: string;
+  /** Its fixed codes, in the order recorded; empty when it carried none. */
+  codes: Array<{ key: string; value: string }>;
+}
 
 /**
  * One recorded call (BrightHire, Metaview), as the interview-recordings sync
@@ -331,6 +347,11 @@ export interface EvidenceSectionSpec {
    * section's count is their number; `rows` above stays empty.
    */
   recordings?: RecordingEvidenceRow[];
+  /**
+   * Shape 'usageEvent' only: the product events behind the number. The
+   * section's count is their number; `rows` above stays empty.
+   */
+  usageEvents?: UsageEventEvidenceRow[];
 }
 
 /**

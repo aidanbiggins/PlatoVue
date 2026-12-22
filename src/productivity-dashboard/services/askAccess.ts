@@ -29,6 +29,7 @@ export const PACK_SECTION_PAGES: Record<string, string[]> = {
   bottlenecks: ['diagnose:bottlenecks'],
   outreach: ['diagnose:sourcers'],
   blueprint: ['plan:hiring-blueprint'],
+  attention_roles: ['tab:open-req-status'],
 };
 
 /** Each guided Ask topic, by the pages that answer it. A topic not listed is always open. */

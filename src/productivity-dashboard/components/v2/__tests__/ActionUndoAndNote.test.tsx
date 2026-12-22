@@ -9,6 +9,10 @@ import { actionNote } from '../ActionsPanelSection';
 import { AllActionsModal } from '../AllActionsModal';
 import { DataMaskingProvider } from '../../../contexts/DataMaskingContext';
 import type { ActionItem } from '../../../types/actionTypes';
+import { applyPersistedStates, saveActionStateFor } from '../../../services/actionQueueService';
+import { setActionStateScope } from '../../../services/actionStateCache';
+import { flushActionStates, loadAccountActionStates, setActionStateBackend } from '../../../services/actionStateStore';
+import type { ActionStateRow } from '../../../services/actionStateStore';
 
 jest.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 
@@ -80,6 +84,40 @@ describe('ActionUndoBar', () => {
   it('tells a screen reader what was done and the keys that undo it', () => {
     renderBar(make({ title: 'Hiring decision needed' }));
     expect(screen.getByTestId('action-undo-status').textContent).toBe('Marked done: Hiring decision needed. Press Ctrl+Z or ⌘Z to undo.');
+  });
+});
+
+// Command Center's handlers: Mark done saves DONE to the member's account,
+// and the bar's Undo saves OPEN over it (the row is kept, not deleted).
+describe('Mark done and Undo on the account', () => {
+  const scope = { orgId: 'org-1', userId: 'user-1' };
+  afterEach(() => {
+    setActionStateScope(null);
+    setActionStateBackend(null);
+    localStorage.clear();
+  });
+
+  it('marks the action done on the account, and Undo reopens it there', async () => {
+    const rows = new Map<string, ActionStateRow>();
+    setActionStateBackend({
+      fetch: async () => ({ ok: true, value: Array.from(rows.values()) }),
+      upsert: async (_scope, batch) => { batch.forEach(r => rows.set(r.action_id, r)); return { ok: true, value: undefined }; },
+    });
+    setActionStateScope(scope);
+    // Command Center reads the account when it opens (useCommandCenterData), before any mark.
+    await loadAccountActionStates(scope, 'ds');
+    const action = make({ action_id: 'action_undo' });
+
+    saveActionStateFor('ds', action, 'DONE');
+    await flushActionStates(scope);
+    expect(rows.get('action_undo')?.status).toBe('DONE');
+    expect(applyPersistedStates([action], 'ds')[0].status).toBe('DONE');
+
+    render(<DataMaskingProvider><ActionUndoBar action={action} onUndo={() => saveActionStateFor('ds', action, 'OPEN')} onExpire={jest.fn()} /></DataMaskingProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
+    await flushActionStates(scope);
+    expect(rows.get('action_undo')?.status).toBe('OPEN');
+    expect(applyPersistedStates([action], 'ds')[0].status).toBe('OPEN');
   });
 });
 

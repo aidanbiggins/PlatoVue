@@ -4,7 +4,7 @@
  * with the share of all outreach and how those people replied.
  *
  * Names are Juicebox's own. A search adds together every company whose
- * name contains a term ("soylent, hooli"), says which names it added, and
+ * name contains a term ("acme, hooli"), says which names it added, and
  * opens their rows. Every number opens the stored weekly rows it adds up.
  */
 import React, { useMemo, useState } from 'react';
@@ -30,7 +30,7 @@ const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / 
 /** What the company is and how the counts read: the panel's "?" and the Sourcers help drawer (sourcerHelp). */
 export const OUTREACH_BY_COMPANY_HELP = `${COMPANY_NOTES.source} ${COMPANY_NOTES.enrollments} ${COMPANY_NOTES.share} ${COMPANY_NOTES.replies}`;
 
-/** "Soylent, Soylent Systems and Hooli"; more than four names are counted, not listed. */
+/** "Acme, Acme Corp and Hooli"; more than four names are counted, not listed. */
 function namesOf(lines: CompanyLine[]): string {
   const names = lines.map(l => l.label);
   if (names.length > 4) return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
@@ -138,7 +138,7 @@ export function OutreachByCompany({ window }: { window: OutreachWindow }) {
                 : summary.readWeeks.length ? 'No Juicebox outreach in these weeks.' : 'Not read by company for these weeks yet.'}
             </p>
             <Input type="search" leadingIcon={Search} wrapperClassName="w-full md:w-72"
-              aria-label="Find companies" placeholder="Find companies, e.g. soylent, hooli"
+              aria-label="Find companies" placeholder="Find companies, e.g. acme, hooli"
               value={query} onChange={event => setQuery(event.target.value)} />
           </div>
           {search && (

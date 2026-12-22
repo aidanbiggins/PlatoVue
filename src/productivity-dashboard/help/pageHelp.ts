@@ -25,6 +25,7 @@ export * from './pageHelp/plan';
 export * from './pageHelp/views';
 export * from './pageHelp/entities';
 export * from './pageHelp/recordings';
+export * from './pageHelp/admin';
 
 /** Either shape a help drawer accepts (HelpContent, or SubViewHelpContent's description form). */
 export type PageHelp = HelpContent | SubViewHelpContent;

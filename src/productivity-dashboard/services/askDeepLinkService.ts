@@ -379,6 +379,7 @@ function tabToUrlPath(tab: TabType): string {
     'connected-apps': '/settings/connected-apps',
     'counting-rules': '/settings/counting-rules',
     'interview-steps': '/settings/interview-steps',
+    'weekly-email': '/settings/weekly-email',
   };
 
   return tabPaths[tab] || '/';

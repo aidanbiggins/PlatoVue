@@ -335,7 +335,7 @@ describe('runAssistant — quick lane', () => {
     expect(neither.usage?.cached_input_tokens).toBe(0);
   });
 
-  it('asks a reasoning model for low effort on the quick lane only', async () => {
+  it('asks a reasoning model for low effort on the quick lane, never on a deep answer', async () => {
     await runAssistant({ mode: 'quick-take', lane: 'quick', scope: pageScope(), history: [], aiConfig: aiConfig() });
     const quick = mockSend.mock.calls[0][2] as { reasoningEffort?: string };
     expect(quick.reasoningEffort).toBe('low');
@@ -345,7 +345,10 @@ describe('runAssistant — quick lane', () => {
     mockSend.mockReset();
     mockSend.mockResolvedValueOnce(aiReply(PLAN_OUTPUT)).mockResolvedValueOnce(aiReply(GOOD_OUTPUT));
     await runAssistant({ mode: 'deep-dive', lane: 'deep', scope: pageScope(), history: [], aiConfig: aiConfig() });
-    for (const call of mockSend.mock.calls) {
+    // The first deep call only plans (its own test below); every call after it writes the answer.
+    const answerCalls = mockSend.mock.calls.slice(1);
+    expect(answerCalls.length).toBeGreaterThan(0);
+    for (const call of answerCalls) {
       expect((call[2] as { reasoningEffort?: string }).reasoningEffort).toBeUndefined();
     }
   });
@@ -400,6 +403,26 @@ describe('runAssistant — deep lane', () => {
     expect(answer.usage?.input_tokens).toBe(2000);
     expect(answer.usage?.output_tokens).toBe(400);
     expect(answer.usage?.latency_ms).toBe(1800);
+  });
+
+  it('gives the plan call room to think, at low effort, and leaves the answer call at full effort', async () => {
+    mockSend
+      .mockResolvedValueOnce(aiReply(PLAN_OUTPUT))
+      .mockResolvedValueOnce(aiReply(GOOD_OUTPUT));
+
+    await runAssistant({
+      mode: 'deep-dive',
+      lane: 'deep',
+      question: 'Why is time to fill up?',
+      scope: pageScope(),
+      history: [],
+      aiConfig: aiConfig(),
+    });
+
+    // Hidden thinking counts against the budget, so leave it room.
+    expect((mockSend.mock.calls[0][0] as { maxTokens: number }).maxTokens).toBeGreaterThanOrEqual(4000);
+    expect(mockSend.mock.calls[0][2]).toMatchObject({ reasoningEffort: 'low' });
+    expect(mockSend.mock.calls[1][2]).not.toHaveProperty('reasoningEffort');
   });
 
   it('sends no data on the plan call, and the plan drives the sections on the answer call', async () => {

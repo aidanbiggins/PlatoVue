@@ -77,7 +77,7 @@ export async function generateExecBriefNarration(
     if (!response.content) {
       console.warn('AI returned empty response for exec brief narration', response.finish_reason);
       return fail(response.finish_reason === 'max_tokens'
-        ? 'The model ran out of room before answering; raise its token limit in Settings'
+        ? 'The model ran out of room before answering. Try again, or pick a lighter model in AI Settings'
         : 'The model returned no text');
     }
 

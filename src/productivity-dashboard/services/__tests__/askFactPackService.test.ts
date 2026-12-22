@@ -4,6 +4,7 @@
 import {
   buildFactPack,
   buildSimpleFactPack,
+  buildAskEvidenceLedger,
   buildAnonymizationMaps,
   redactReqTitle,
   resolveKeyPath,
@@ -23,6 +24,7 @@ import {
   UserRole,
 } from '../../types/entities';
 import { AskFactPack } from '../../types/askTypes';
+import { topActionsHandler } from '../askIntentService';
 import { calculateOutcomeMetrics } from '../metricsEngine';
 import { buildOutreachSummary } from '../outreachService';
 import type { OutreachSnapshot } from '../../types/outreach';
@@ -1396,6 +1398,31 @@ describe('sections that were never computed', () => {
     expect(factPack.control_tower.action_summary.available).toBe(false);
   });
 
+  it('tells a loaded, empty queue apart from one never supplied, and the Ask answer says so', () => {
+    const base = {
+      requisitions: [createRequisition()],
+      candidates: [],
+      events: [],
+      users: [],
+      aiEnabled: false,
+      dataHealthScore: 80,
+    };
+    const empty = buildSimpleFactPack({ ...base, actionQueue: [] });
+    expect(empty.actions.available).toBe(true);
+    expect(empty.actions.note).toBe('There are no open actions in this scope.');
+    expect(empty.control_tower.action_summary).toMatchObject({ available: true, total_open: 0 });
+    expect(checkFactPackForPII(empty)).toEqual([]);
+    const emptyAnswer = topActionsHandler.handler(empty).answer_markdown;
+    expect(emptyAnswer).toContain('There are no open actions in this scope');
+    expect(emptyAnswer).not.toContain('not loaded');
+
+    const notLoaded = buildSimpleFactPack(base);
+    expect(notLoaded.actions.note).toBeUndefined();
+    const notLoadedAnswer = topActionsHandler.handler(notLoaded).answer_markdown;
+    expect(notLoadedAnswer).not.toContain('no open actions');
+    expect(notLoadedAnswer).toContain('not supplied');
+  });
+
   it('reports the real queue when one is supplied', () => {
     const factPack = buildSimpleFactPack({
       requisitions: [createRequisition()],
@@ -1889,5 +1916,52 @@ describe('outreach section', () => {
     expect(o.status).toBe('reauth_required');
     expect(o.status_note).toContain('Juicebox needs a fresh sign-in.');
     expect(o.status_note).toContain('Outreach stops at the week of Sep 28.');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
+// Hires by month follow the pack's clock
+// ─────────────────────────────────────────────────────────────
+
+describe('hires by month follow the pack clock, not the wall clock', () => {
+  // A server pack is built with a stored clock (`as_of`). Its months must run
+  // back from that clock, and the evidence ledger's months with them, or a
+  // pack rebuilt later (or an eval on a fixed clock) shifts on its own.
+  const PACK_NOW = new Date(2026, 11, 16, 12, 0);
+  const args = () => ({
+    requisitions: [createRequisition({ req_id: 'R1', opened_at: new Date(2026, 5, 1) })],
+    candidates: [
+      createCandidate({ candidate_id: 'C1', req_id: 'R1', is_hire: true, hired_at: new Date(2026, 10, 10), disposition: CandidateDisposition.Hired }),
+      createCandidate({ candidate_id: 'C2', req_id: 'R1', is_hire: true, hired_at: new Date(2026, 11, 2), disposition: CandidateDisposition.Hired }),
+    ] as any,
+    events: [],
+    users: [createUser()],
+    aiEnabled: false,
+    dataHealthScore: 80,
+    now: PACK_NOW,
+  });
+
+  beforeEach(() => {
+    jest.useFakeTimers('modern');
+    // The wall clock is five months after the pack's clock.
+    jest.setSystemTime(new Date(2027, 4, 10, 12, 0));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('ends the twelve months on the month of the pack clock', () => {
+    const pack = buildSimpleFactPack(args());
+    const months = pack.velocity.hires_by_month!.map(m => m.month);
+    expect(months[months.length - 1]).toBe('2026-12');
+    expect(months[0]).toBe('2026-01');
+    expect(pack.velocity.hires_by_month!.find(m => m.month === '2026-11')?.hires).toBe(1);
+    expect(pack.velocity.hires_by_month!.find(m => m.month === '2026-12')?.hires).toBe(1);
+    expect(pack.velocity.hires_windows?.this_quarter_to_date.months).toEqual(['2026-10', '2026-11', '2026-12']);
+  });
+
+  it('keeps the evidence ledger on the same months as the pack', () => {
+    const ledger = buildAskEvidenceLedger(args());
+    expect(Array.from(ledger.hiresByMonth.keys()).sort()).toEqual(['2026-11', '2026-12']);
   });
 });

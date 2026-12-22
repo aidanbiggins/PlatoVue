@@ -39,6 +39,7 @@ import { OrgStructureSettings } from './OrgStructureSettings';
 import { ConnectedAppsSettings } from './ConnectedAppsSettings';
 import { CountingRulesSettings } from './CountingRulesSettings';
 import { InterviewStepsSettings } from './interview-steps/InterviewStepsSettings';
+import { WeeklyEmailSetting } from './WeeklyEmailSetting';
 
 export type { SettingsConnectorState, SettingsSubView } from './settingsNav';
 
@@ -179,6 +180,8 @@ export function SettingsTabV2({ defaultSubView = 'data-import', onSubViewChange,
         return <CountingRulesSettings key={currentOrg?.id || 'no-workspace'} />;
       case 'interview-steps':
         return <InterviewStepsSettings />;
+      case 'weekly-email':
+        return <WeeklyEmailSetting key={currentOrg?.id || 'no-workspace'} />;
       case 'juicebox-integration':
         return <JuiceboxIntegrationSettings key={currentOrg?.id || 'no-workspace'} />;
       case 'interview-recordings-integration':

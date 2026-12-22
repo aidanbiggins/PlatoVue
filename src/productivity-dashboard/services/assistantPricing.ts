@@ -35,9 +35,22 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   'gpt-3.5-turbo-16k': { input: 3, output: 4 },
 
   // ── Anthropic ─────────────────────────────────────────────
-  'claude-fable-5-1': { input: 15, output: 75, cached_input: 1.5 },
-  'claude-opus-5': { input: 15, output: 75, cached_input: 1.5 },
-  'claude-sonnet-5': { input: 3, output: 15, cached_input: 0.3 },
+  // List prices read 2026-12-21. Haiku 5.5 costs more past 100k input tokens.
+  'claude-fable-5-2': { input: 8, output: 40, cached_input: 0.2 },
+  'claude-fable-5-1': { input: 10, output: 50, cached_input: 0.25 },
+  'claude-fable-5': { input: 10, output: 50, cached_input: 1 },
+  'claude-opus-5-6': { input: 4, output: 20, cached_input: 0.2 },
+  'claude-opus-5-5': { input: 4, output: 20, cached_input: 0.2 },
+  'claude-opus-5': { input: 5, output: 25, cached_input: 0.5 },
+  'claude-opus-4-8': { input: 5, output: 25, cached_input: 0.5 },
+  'claude-opus-4-7': { input: 5, output: 25, cached_input: 0.5 },
+  'claude-opus-4-6': { input: 5, output: 25, cached_input: 0.5 },
+  'claude-opus-4-5-20251101': { input: 5, output: 25, cached_input: 0.5 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cached_input: 0.1 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cached_input: 0.1 },
+  'claude-sonnet-5': { input: 2, output: 10, cached_input: 0.2 },
+  'claude-sonnet-4-6': { input: 3, output: 15, cached_input: 0.3 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cached_input: 0.01 },
   'claude-haiku-4-5-20251001': { input: 1, output: 5, cached_input: 0.1 },
   'claude-opus-4-20250514': { input: 15, output: 75, cached_input: 1.5 },
   'claude-sonnet-4-20250514': { input: 3, output: 15, cached_input: 0.3 },
@@ -63,9 +76,10 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
  */
 const FAMILY_FALLBACKS: { match: RegExp; price: ModelPrice }[] = [
   // Cheap tiers first: "mini" and "nano" must not be read as their flagship.
-  { match: /^claude-.*haiku/, price: { input: 1, output: 5, cached_input: 0.1 } },
-  { match: /^claude-.*sonnet/, price: { input: 3, output: 15, cached_input: 0.3 } },
-  { match: /^claude-.*(opus|fable)/, price: { input: 15, output: 75, cached_input: 1.5 } },
+  { match: /^claude-.*haiku/, price: { input: 0.1, output: 0.5, cached_input: 0.01 } },
+  { match: /^claude-.*sonnet/, price: { input: 2, output: 10, cached_input: 0.1 } },
+  { match: /^claude-.*opus/, price: { input: 4, output: 20, cached_input: 0.2 } },
+  { match: /^claude-.*fable/, price: { input: 8, output: 40, cached_input: 0.2 } },
   { match: /^gpt-.*nano/, price: { input: 0.05, output: 0.4, cached_input: 0.0125 } },
   { match: /^gpt-.*mini/, price: { input: 0.15, output: 0.6, cached_input: 0.075 } },
   { match: /^o\d+-mini/, price: { input: 1.1, output: 4.4, cached_input: 0.55 } },

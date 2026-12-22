@@ -35,6 +35,13 @@ it('allows a known demo refresh but still checks its connection', async () => {
   expect(mockRows).toHaveBeenCalledTimes(1);
 });
 
+it('lets a retry through after a save that stopped halfway, once the server flag says example data', async () => {
+  // The half-saved load left rows; the caller passes the server's flag (migration 133) as existingDemo.
+  mockRows.mockResolvedValueOnce({ data: [], error: null }).mockResolvedValueOnce({ data: [{ req_id: 'half-saved' }], error: null });
+  await expect(assertDemoImportSafe('demo-org', true)).resolves.toBeUndefined();
+  expect(mockRows).not.toHaveBeenCalledWith('requisitions', 'organization_id', 'demo-org');
+});
+
 it.each(['42501', 'NETWORK'])('fails closed when the ATS check fails with %s', async code => {
   mockRows.mockResolvedValue({ data: null, error: { code } });
   await expect(assertDemoImportSafe('org', false)).rejects.toThrow('Cannot check the ATS connection');

@@ -1,5 +1,5 @@
 /**
- * The wording of the two onboarding emails (migration 127), as the editor
+ * The wording of the onboarding emails (migration 127; Greenhouse ready, 135), as the editor
  * sees it: the rules the server enforces on save, and the preview, written
  * the same way supabase/functions/onboarding-emails/compose.ts renders. If
  * one changes, change the other.
@@ -8,7 +8,7 @@
  * a line break. {workspace} is the only placeholder.
  */
 
-export type OnboardingEmailKind = 'welcome' | 'nudge';
+export type OnboardingEmailKind = 'welcome' | 'nudge' | 'gh_ready';
 
 export interface OnboardingEmailTemplate {
   kind: OnboardingEmailKind;
@@ -34,9 +34,14 @@ export const WORKSPACE_PLACEHOLDER = '{workspace}';
 export const PREVIEW_WORKSPACE = 'Your workspace';
 export const LIMITS = { subject: 150, body: 4000, button: 40, footer: 300 } as const;
 
-export const EMAIL_KINDS: { kind: OnboardingEmailKind; title: string; when: string }[] = [
-  { kind: 'welcome', title: 'Welcome', when: 'Sent when someone creates a workspace.' },
-  { kind: 'nudge', title: 'Reminder', when: 'Sent once, 48 hours after a workspace is created, only if it still has no data.' },
+/**
+ * `name` is the title as it reads mid-sentence ("the reminder email"), and
+ * `migration` the one that seeds the kind's row, named when the row is missing.
+ */
+export const EMAIL_KINDS: { kind: OnboardingEmailKind; title: string; name: string; when: string; migration: string }[] = [
+  { kind: 'welcome', title: 'Welcome', name: 'welcome', when: 'Sent when someone creates a workspace.', migration: '127' },
+  { kind: 'nudge', title: 'Reminder', name: 'reminder', when: 'Sent once, 48 hours after a workspace is created, only if it still has no data.', migration: '127' },
+  { kind: 'gh_ready', title: 'Greenhouse ready', name: 'Greenhouse ready', when: 'Sent once, to the admin who connected Greenhouse, when the first sync has the jobs and applications in.', migration: '135' },
 ];
 
 export type DraftErrors = Partial<Record<keyof OnboardingEmailDraft, string>>;

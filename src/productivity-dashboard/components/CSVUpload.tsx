@@ -9,7 +9,7 @@ import { PageTitle } from './v2/HeadingsV2';
 import type { SettingsSubView } from './v2/settingsNav';
 import { EmptyStateV2 } from './v2/EmptyStateV2';
 import { QUIET_DISABLED, SettingsSection } from './v2/SettingsSection';
-import { generateSampleData } from '../utils/sampleDataGenerator';
+import { buildExampleDataCsv } from '../utils/exampleData';
 import { FILE_ACCEPT } from '../utils/excelParser';
 import { readImportFiles } from '../utils/readImportFiles';
 import { ImportGuide } from './ImportGuide';
@@ -312,6 +312,34 @@ const GREENHOUSE_ADMIN_STEPS = [
   '4. Send both to the person setting up PlatoVue. They paste them in PlatoVue under Settings > Greenhouse. PlatoVue tests the credential and starts the first sync.',
 ].join('\n');
 
+/** Why example data did not load, as sample_data_failed reports it. Never the error text. */
+export type SampleDataErrorClass =
+  | 'permission'
+  | 'ats_check'
+  | 'already_has_data'
+  | 'org_changed'
+  | 'persist'
+  | 'worker'
+  | 'pii_prompt'
+  | 'exception';
+
+// Phrases from the import's own messages (useDataLifecycle, dbService,
+// useDashboardContext). Specific checks come first: a bounded query's
+// timeout carries its label ("ATS connection check timeout after …").
+const SAMPLE_DATA_ERROR_RULES: ReadonlyArray<[RegExp, SampleDataErrorClass]> = [
+  [/only organization admins|permission error|unauthorized/i, 'permission'],
+  [/ATS connection|connected to Greenhouse/i, 'ats_check'],
+  [/already has data|existing data check|switching between demo and real data/i, 'already_has_data'],
+  [/organization changed/i, 'org_changed'],
+  [/activity history could not be completed/i, 'worker'],
+  [/failed to upsert|timeout after|supabase execution skipped/i, 'persist'],
+];
+
+/** The fixed class for an example-data failure message; anything unnamed is 'exception'. */
+export function classifySampleDataError(message: string): SampleDataErrorClass {
+  return SAMPLE_DATA_ERROR_RULES.find(([pattern]) => pattern.test(message))?.[1] ?? 'exception';
+}
+
 export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page', onConnectGreenhouse, onOpenSettings, greenhouseConnected = null }: CSVUploadProps) {
   // Funnel events wrap the one import callback: every path (files, PII and
   // mapping resumes, demos) goes through here. Only counts and classes are sent.
@@ -326,6 +354,7 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       const result = await onUploadProp(req, cand, event, user, isDemo, onProgress, shouldAnonymize, mappingOverride, options);
       if (isDemo) {
         if (result.success) trackEvent('sample_data_loaded', { demo: demoKindRef.current });
+        else trackEvent('sample_data_failed', { demo: demoKindRef.current, error_class: classifySampleDataError(result.errors[0] ?? '') });
       } else if (result.success) {
         trackEvent('csv_import_succeeded', { file_count: [req, cand, event, user].filter(Boolean).length });
       } else {
@@ -333,7 +362,8 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       }
       return result;
     } catch (error) {
-      if (!isDemo) trackEvent('csv_import_failed', { error_class: 'exception' });
+      if (isDemo) trackEvent('sample_data_failed', { demo: demoKindRef.current, error_class: classifySampleDataError(error instanceof Error ? error.message : '') });
+      else trackEvent('csv_import_failed', { error_class: 'exception' });
       throw error;
     }
   }, [onUploadProp]);
@@ -356,6 +386,13 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
     users: null
   });
   const [errors, setErrors] = useState<string[]>([]);
+  // Which action raised the errors: example data shows them in its own card on
+  // the first-run screen, files under the upload form.
+  const [errorSource, setErrorSource] = useState<'demo' | 'file'>('file');
+  const showErrors = useCallback((source: 'demo' | 'file', messages: string[]) => {
+    setErrorSource(source);
+    setErrors(messages);
+  }, []);
   const [uploading, setUploading] = useState(false);
   // The required-file line turns into an error only after an Import press.
   const [attempted, setAttempted] = useState(false);
@@ -577,10 +614,10 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       if (result.success && result.summary) {
         setImportSummary(result.summary);
       } else if (!result.success) {
-        setErrors(result.errors);
+        showErrors('file', result.errors);
       }
     } catch (error) {
-      if (!controller.signal.aborted) setErrors([error instanceof Error ? error.message : 'Unknown error during upload']);
+      if (!controller.signal.aborted) showErrors('file', [error instanceof Error ? error.message : 'Unknown error during upload']);
     } finally {
       if (fileReadAbortRef.current === controller) {
         fileReadAbortRef.current = null;
@@ -588,7 +625,7 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
         setImportProgress(null);
       }
     }
-  }, [files, onUpload, config.columnMapping, asksImportMode, importMode]);
+  }, [files, onUpload, config.columnMapping, asksImportMode, importMode, showErrors]);
 
   const handleLoadDemo = useCallback(async () => {
     demoKindRef.current = 'basic';
@@ -596,14 +633,13 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
     setErrors([]);
     setImportSummary(null);
     setImportProgress(null);
+    // A failure from the import itself is counted by onUpload; one before it here.
+    let reachedUpload = false;
 
     try {
-      const sampleData = generateSampleData({
-        reqCount: 40,
-        candidatesPerReq: 12,
-        recruiterCount: 6,
-        hmCount: 10
-      });
+      // Tallowbrook, the landing's example company, as of the visitor's clock,
+      // with ids of its own for this load (see utils/exampleData).
+      const sampleData = buildExampleDataCsv(new Date());
 
       // Lightweight PII check on demo candidates
       const candidatesForPII = extractCandidatesForPII(sampleData.requisitions, sampleData.candidates);
@@ -622,11 +658,14 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
           setPiiDetectionResult(piiResult);
           setShowPIIWarning(true);
           setUploading(false);
+          // Example data has no names, so this prompt means the load stopped short.
+          trackEvent('sample_data_failed', { demo: 'basic', error_class: 'pii_prompt' });
           return;
         }
       }
 
       // No PII detected, proceed with import
+      reachedUpload = true;
       const result = await onUpload(
         sampleData.requisitions,
         sampleData.candidates,
@@ -639,15 +678,16 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       if (result.success && result.summary) {
         setImportSummary(result.summary);
       } else if (!result.success) {
-        setErrors(result.errors);
+        showErrors('demo', result.errors);
       }
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Error loading demo data']);
+      if (!reachedUpload) trackEvent('sample_data_failed', { demo: 'basic', error_class: 'exception' });
+      showErrors('demo', [error instanceof Error ? error.message : 'Error loading demo data']);
     } finally {
       setUploading(false);
       setImportProgress(null);
     }
-  }, [onUpload]);
+  }, [onUpload, showErrors]);
 
   // Ultimate Demo handler
   const handleLoadUltimateDemo = useCallback(async (bundle: UltimateDemoBundle) => {
@@ -659,13 +699,21 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
     // every dashboard query. gh_integrations is the strongest "this is a real
     // tenant" signal we have at the moment.
     if (currentOrg?.id && supabase) {
-      const { data: integration } = await supabase
-        .from('gh_integrations')
-        .select('id')
-        .eq('organization_id', currentOrg.id)
-        .maybeSingle();
+      let integration: unknown = null;
+      try {
+        ({ data: integration } = await supabase
+          .from('gh_integrations')
+          .select('id')
+          .eq('organization_id', currentOrg.id)
+          .maybeSingle());
+      } catch {
+        trackEvent('sample_data_failed', { demo: 'full', error_class: 'ats_check' });
+        showErrors('demo', ['Cannot check the ATS connection. Demo import was stopped without changing any data.']);
+        return;
+      }
       if (integration) {
-        setErrors([
+        trackEvent('sample_data_failed', { demo: 'full', error_class: 'ats_check' });
+        showErrors('demo', [
           `Demo data is blocked because "${currentOrg.name}" is connected to Greenhouse. ` +
             `Loading demo records here would mix synthetic candidates into your real pipeline ` +
             `and break dashboard metrics. Disconnect the Greenhouse integration first if you ` +
@@ -679,6 +727,7 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
     setErrors([]);
     setImportSummary(null);
     setImportProgress(null);
+    let reachedUpload = false;
 
     try {
       // Convert bundle to CSV format for import
@@ -689,6 +738,7 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
 
       // Demo candidates carry no name, email or phone, so there is no PII to
       // detect and nothing for the PII drawer to decide.
+      reachedUpload = true;
       const result = await onUpload(
         reqCsv,
         candCsv,
@@ -701,16 +751,17 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       if (result.success && result.summary) {
         setImportSummary(result.summary);
       } else if (!result.success) {
-        setErrors(result.errors);
+        showErrors('demo', result.errors);
       }
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Error loading Ultimate Demo']);
+      if (!reachedUpload) trackEvent('sample_data_failed', { demo: 'full', error_class: 'exception' });
+      showErrors('demo', [error instanceof Error ? error.message : 'Error loading Ultimate Demo']);
     } finally {
       setUploading(false);
       setImportProgress(null);
       setUltimateDemoBundle(null);
     }
-  }, [onUpload, currentOrg]);
+  }, [onUpload, currentOrg, showErrors]);
 
   const handleClearDataConfirm = async () => {
     setIsClearing(true);
@@ -769,11 +820,11 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       if (result.success && result.summary) {
         setImportSummary(result.summary);
       } else if (!result.success) {
-        setErrors(result.errors);
+        showErrors(isDemo ? 'demo' : 'file', result.errors);
       }
       handlePIIClose();
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Unknown error during import']);
+      showErrors(isDemo ? 'demo' : 'file', [error instanceof Error ? error.message : 'Unknown error during import']);
       handlePIIClose();
     } finally {
       setIsProcessingPII(false);
@@ -849,17 +900,17 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       if (result.success && result.summary) {
         setImportSummary(result.summary);
       } else if (!result.success) {
-        setErrors(result.errors);
+        showErrors('file', result.errors);
       }
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Unknown error during import']);
+      showErrors('file', [error instanceof Error ? error.message : 'Unknown error during import']);
       handlePIIClose();
     } finally {
       setUploading(false);
       setImportProgress(null);
       if (!waitingForPrivacyChoice) setPendingCsvData(null);
     }
-  }, [pendingCsvData, config, onUpload, updateConfig]);
+  }, [pendingCsvData, config, onUpload, updateConfig, showErrors]);
 
   const handleColumnMappingCancel = useCallback(() => {
     setShowColumnMapping(false);
@@ -891,11 +942,11 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
       if (result.success && result.summary) {
         setImportSummary(result.summary);
       } else if (!result.success) {
-        setErrors(result.errors);
+        showErrors(isDemo ? 'demo' : 'file', result.errors);
       }
       handlePIIClose();
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Unknown error during import']);
+      showErrors(isDemo ? 'demo' : 'file', [error instanceof Error ? error.message : 'Unknown error during import']);
     } finally {
       setIsProcessingPII(false);
       setImportProgress(null);
@@ -909,6 +960,16 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
   const selected = FILE_SLOTS.filter(slot => files[slot]).map(slot => ({ slot, file: files[slot] as File }));
   const missingRequired = !files.requisitions && !files.candidates;
   const showRequiredError = attempted && missingRequired;
+  // Example-data errors sit under its button on the first-run screen; Settings
+  // has no such card, so there they stay with the upload form.
+  const errorsInExampleCard = !embedded && !isMemberOnly && errorSource === 'demo';
+  const errorList = (
+    <ul className="list-disc space-y-1 pl-5">
+      {errors.map((err, i) => (
+        <li key={i}>{err}</li>
+      ))}
+    </ul>
+  );
 
   const onDrag = (event: React.DragEvent<HTMLDivElement>, over: boolean) => {
     event.preventDefault();
@@ -926,9 +987,9 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
     addFiles(Array.from(event.dataTransfer?.files ?? []));
   };
 
-  // What each loader actually builds (ultimateDemoGenerator, sampleDataGenerator).
+  // What each loader actually builds (ultimateDemoGenerator, utils/exampleData).
   const fullDemoLine = 'Named recruiters and hiring managers with set traits and planted patterns to find; the next step shows its size before it loads.';
-  const basicDemoLine = '40 reqs, about 480 candidates, 6 recruiters and 10 hiring managers, loaded at once.';
+  const basicDemoLine = 'Tallowbrook, a made-up company: 38 roles (6 open), 902 candidates and 4 recruiters, loaded at once.';
   // The first-run screen keeps its recovery tool; in Settings, clearing
   // data lives in Organization → Danger zone.
   const clearButton = (
@@ -993,10 +1054,11 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
           <PageTitle>Bring your recruiting data in</PageTitle>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             PlatoVue reads your reqs, candidates and interviews and shows where hiring is stuck.
-            {' '}
-            {onConnectGreenhouse && !isMemberOnly
+            {/* Members cannot import, so the ways in are not theirs to take. */}
+            {!isMemberOnly && ' '}
+            {!isMemberOnly && (onConnectGreenhouse
               ? 'See it with example data first, connect Greenhouse if you use it, or upload a CSV.'
-              : 'See it with example data first, or upload a CSV.'}
+              : 'See it with example data first, or upload a CSV.')}
           </p>
         </header>
       )}
@@ -1024,8 +1086,9 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
         </Notice>
       )}
 
-      {/* One click to see the product: the basic demo, with the full one a link away. */}
-      {!embedded && !hasNoOrg && (
+      {/* One click to see the product: the basic demo, with the full one a link away.
+          Members cannot import, so they see the View-only notice instead. */}
+      {!embedded && !hasNoOrg && !isMemberOnly && (
         <SettingsSection
           title="See it with example data"
           description="Look around every page first. This is example data; you can clear it and connect your own later."
@@ -1048,6 +1111,13 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
               Or load the full demo
             </InAppLink>
           </div>
+          {errorsInExampleCard && errors.length > 0 && (
+            <div className="mt-4" data-testid="example-data-error">
+              <Notice tone="danger" title="Example data did not load">
+                {errorList}
+              </Notice>
+            </div>
+          )}
         </SettingsSection>
       )}
 
@@ -1199,13 +1269,9 @@ export function CSVUpload({ onUpload: onUploadProp, isLoading, variant = 'page',
             )}
 
             {/* Errors */}
-            {errors.length > 0 && (
+            {!errorsInExampleCard && errors.length > 0 && (
               <Notice tone="danger" title="The import did not finish" className="mt-4">
-                <ul className="list-disc space-y-1 pl-5">
-                  {errors.map((err, i) => (
-                    <li key={i}>{err}</li>
-                  ))}
-                </ul>
+                {errorList}
               </Notice>
             )}
 

@@ -56,7 +56,7 @@ export function pipelineTransitionOutlook(stage: StageEvidence) {
  * remaining openings? The role's whole pipeline keeps its own badge.
  *
  * - covered: a later stage is already green, so the pipeline is built; every
- *   stage before it shows a check ("stop sourcing"), whatever its own volume.
+ *   stage before it shows a check ("covered, if rates hold"), whatever its own volume.
  * - success / warning / danger for a stage with people in it: the role
  *   coverage bands (openReqPipelineHealth) over just those people: at least
  *   80% modelled chance to fill and enough expected acceptances; at least

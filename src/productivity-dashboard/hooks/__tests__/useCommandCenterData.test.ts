@@ -1,5 +1,9 @@
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { useCommandCenterData } from '../useCommandCenterData';
+import { useAccountActionStates } from '../useAccountActionStates';
+import { generateActionId } from '../../types/actionTypes';
+import { setActionStateBackend } from '../../services/actionStateStore';
+import { setActionStateScope } from '../../services/actionStateCache';
 import type { DashboardState } from '../../types';
 import {
   Candidate,
@@ -9,6 +13,10 @@ import {
   RequisitionStatus,
 } from '../../types';
 import { DEFAULT_CONFIG } from '../../types/config';
+
+// Signed out by default (the old per-dataset store); one test signs in.
+let mockAuth: { currentOrg: { id: string } | null; user: { id: string } | null } = { currentOrg: null, user: null };
+jest.mock('../../../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
 
 const WINDOW_START = new Date('2026-01-01T00:00:00Z');
 const WINDOW_END = new Date('2026-03-31T23:59:59Z');
@@ -173,6 +181,39 @@ describe('useCommandCenterData — master filters scope actions and bottlenecks'
     (state as any).hmFriction = [friction('hm-beta'), friction('hm-other')];
     const { result } = renderHook(() => useCommandCenterData(state, 0));
     expect(result.current.openActions.map(a => a.req_id).sort()).toEqual(['REQ-BETA', 'REQ-OTHER']);
+  });
+});
+
+describe('useCommandCenterData — Mark done saved to the account', () => {
+  const pending = (reqId: string, hm: string) => ({
+    actionType: 'FEEDBACK_DUE', hmUserId: hm, hmName: hm, reqId, reqTitle: reqId, candidateId: `c-${reqId}`, candidateName: '',
+    triggerDate: IN_WINDOW, daysWaiting: 10, daysOverdue: 8, suggestedAction: 'Chase',
+  });
+  afterEach(() => {
+    mockAuth = { currentOrg: null, user: null };
+    setActionStateScope(null);
+    setActionStateBackend(null);
+    localStorage.clear();
+  });
+
+  it('hides an action the account holds as done once the account answers', async () => {
+    const doneId = generateActionId('HIRING_MANAGER', 'hm-beta', 'REQ-BETA', 'FEEDBACK_DUE');
+    setActionStateBackend({
+      fetch: async () => ({ ok: true, value: [{ action_id: doneId, status: 'DONE', updated_at: '2026-12-20T00:00:00.000Z' }] }),
+      upsert: async () => ({ ok: true, value: undefined }),
+    });
+    mockAuth = { currentOrg: { id: 'org-1' }, user: { id: 'user-1' } };
+    const state = makeState(
+      [req({ req_id: 'REQ-BETA', hiring_manager_id: 'hm-beta' }), req({ req_id: 'REQ-OTHER', hiring_manager_id: 'hm-other' })],
+      []
+    );
+    (state as any).ccWorkerData = { pendingActions: [pending('REQ-BETA', 'hm-beta'), pending('REQ-OTHER', 'hm-other')] };
+    // The shell sets the member and reads the account (AppLayoutV2); Command Center reads the result.
+    const { result } = renderHook(() => {
+      useAccountActionStates('dataset_test');
+      return useCommandCenterData(state, 0);
+    });
+    await waitFor(() => expect(result.current.openActions.map(a => a.req_id)).toEqual(['REQ-OTHER']));
   });
 });
 

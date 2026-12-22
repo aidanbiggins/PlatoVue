@@ -1,0 +1,47 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`the first-run button's example data gives a first visit an answer at 2026-12-16T15:30:00Z 1`] = `
+Object {
+  "flagged": 3,
+  "top": Array [
+    Object {
+      "reqId": "req_proof1_37",
+      "signals": Array [
+        "stage-aging:SCREEN",
+      ],
+    },
+    Object {
+      "reqId": "req_proof1_35",
+      "signals": Array [
+        "stage-aging:APPLIED",
+      ],
+    },
+    Object {
+      "reqId": "req_proof1_38",
+      "signals": Array [
+        "stage-aging:OFFER",
+      ],
+    },
+  ],
+}
+`;
+
+exports[`the landing's Tallowbrook data gives a first visit an answer at 2026-12-16T15:30:00Z with DEMO_SEED 1`] = `
+Object {
+  "flagged": 2,
+  "top": Array [
+    Object {
+      "reqId": "req_demo_5",
+      "signals": Array [
+        "stage-aging:Recruiter screen",
+      ],
+    },
+    Object {
+      "reqId": "req_demo_3",
+      "signals": Array [
+        "stage-aging:Review",
+      ],
+    },
+  ],
+}
+`;

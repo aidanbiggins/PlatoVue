@@ -1,0 +1,1296 @@
+{
+  "tools": {
+    "ask": {
+      "title": "Ask PlatoVue",
+      "description_sha256": "7dfe97b6eb250849085cf4fe8450b1f9a448faac18ff580124748bb6622ebbb4",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "answer_markdown",
+        "as_of",
+        "built_at",
+        "citations",
+        "confidence",
+        "deep_links",
+        "filter_context",
+        "note",
+        "organization",
+        "organization_id",
+        "period",
+        "suggested_questions",
+        "timezone"
+      ]
+    },
+    "create_leader_link": {
+      "title": "Create a leader link",
+      "description_sha256": "c9b4201cd462d9488f8ff4dc9a39f6b9937ddde7aca60132649605cf259e157b",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "expiry_days": {
+            "type": "integer",
+            "enum": [
+              7,
+              30,
+              90
+            ],
+            "default": 30
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "expires_at",
+        "filter_context",
+        "names_masked",
+        "note",
+        "organization",
+        "organization_id",
+        "timezone",
+        "title",
+        "url"
+      ]
+    },
+    "delete_view": {
+      "title": "Delete a view",
+      "description_sha256": "a6ed8872c77157801a4551edb07e118a16136ebe2ed7913c197ca23cd5c5ec9a",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "deleted",
+        "existed",
+        "views"
+      ]
+    },
+    "get_actions": {
+      "title": "Actions",
+      "description_sha256": "46ddbbe441bc7f8f4683442656ecdf4490db4d55946434cdc7b8feddc9d15d2c",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "filter_context",
+        "note",
+        "organization",
+        "organization_id",
+        "period",
+        "sections",
+        "timezone"
+      ]
+    },
+    "get_benchmarks": {
+      "title": "Benchmarks",
+      "description_sha256": "23b967959a22d8087e369f5be0245ebe610fd89024eed667008bf64e20499674",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "deep_links",
+        "metrics",
+        "note",
+        "organization",
+        "organization_id",
+        "period"
+      ]
+    },
+    "get_blueprint": {
+      "title": "Hiring Blueprint",
+      "description_sha256": "4f284e8e81ce6029e22995594ecdd4e835f73e9d36b179848b6b3c1b9f87f5a6",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "function": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level": {
+            "type": "string"
+          },
+          "job_family": {
+            "type": "string"
+          },
+          "location_type": {
+            "type": "string"
+          },
+          "office": {
+            "type": "string"
+          },
+          "hires": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 1
+          },
+          "start_by": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "integer",
+            "enum": [
+              50,
+              75,
+              90
+            ],
+            "default": 75
+          }
+        },
+        "required": [
+          "function"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "blueprint",
+        "built_at",
+        "deep_links",
+        "filter_context",
+        "not_included",
+        "note",
+        "organization",
+        "organization_id",
+        "timezone"
+      ]
+    },
+    "get_conversion": {
+      "title": "Stage conversion",
+      "description_sha256": "ff74b0029b47e612b88ed11e182c2f68d82f2728711f7711e97bcf92a65f5c1b",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "definitions",
+        "filter_context",
+        "in_person",
+        "note",
+        "onsite_to_hire",
+        "organization",
+        "organization_id",
+        "steps",
+        "timezone"
+      ]
+    },
+    "get_dispositions": {
+      "title": "Dispositions",
+      "description_sha256": "56a052c187e9d17d407e865813b4164c545312ac43a815bf995e1f9f0165a603",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "by_disposition",
+        "by_reason",
+        "by_source",
+        "by_stage",
+        "deep_links",
+        "definitions",
+        "filter_context",
+        "no_reason_share",
+        "note",
+        "organization",
+        "organization_id",
+        "timezone",
+        "total"
+      ]
+    },
+    "get_funnel_weekly": {
+      "title": "Weekly funnel",
+      "description_sha256": "672fdd1c4739eeba41e8d34f0d891ce827088bd048e4bfee14825dabb270edcf",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "weeks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52
+          },
+          "group_by": {
+            "type": "string",
+            "enum": [
+              "none",
+              "hiring_manager",
+              "department"
+            ],
+            "default": "none"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "definitions",
+        "filter_context",
+        "groups_truncated",
+        "note",
+        "organization",
+        "organization_id",
+        "timezone",
+        "weeks",
+        "window"
+      ]
+    },
+    "get_offers": {
+      "title": "Offers",
+      "description_sha256": "8645d027a208c0c2555f167c651a095528d460b52ee7abf256a1b14b0c66bae2",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "all",
+              "pending",
+              "accepted",
+              "declined",
+              "closed"
+            ],
+            "default": "all"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "count",
+        "deep_links",
+        "definitions",
+        "filter_context",
+        "note",
+        "offers",
+        "organization",
+        "organization_id",
+        "pay",
+        "status",
+        "timezone",
+        "truncated"
+      ]
+    },
+    "get_outreach": {
+      "title": "Outreach",
+      "description_sha256": "f47f9fd1bd86ac82fa5b81f87417fe32fa630a5f0599d587e7400fbbc9297bf2",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "companies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "filter_context",
+        "note",
+        "organization",
+        "organization_id",
+        "sections",
+        "timezone"
+      ]
+    },
+    "get_overview": {
+      "title": "Overview",
+      "description_sha256": "7e326f474f698f534309c18a0b3a8b9212e78b8bf6816da318b5016e65d63b5e",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "filter_context",
+        "note",
+        "organization",
+        "organization_id",
+        "period",
+        "sections",
+        "timezone"
+      ]
+    },
+    "get_people": {
+      "title": "People",
+      "description_sha256": "364fca1647b8dc16ba77d614dd416e0ce71e35d8806f6af4d62a833e0838f05f",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "filter_context",
+        "note",
+        "organization",
+        "organization_id",
+        "period",
+        "sections",
+        "timezone"
+      ]
+    },
+    "get_pipeline": {
+      "title": "Pipeline",
+      "description_sha256": "fa2d83a182510efd9961064f428816ad7e1fbed397cb4e703059e27ec3cc73a6",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "filter_context",
+        "note",
+        "organization",
+        "organization_id",
+        "period",
+        "sections",
+        "timezone"
+      ]
+    },
+    "get_reqs": {
+      "title": "Requisitions",
+      "description_sha256": "9155f4b6aa7cb4964786eccca3cebea23b96486107e8c99fb641a0b099a0d304",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "default": "open"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "days_open",
+              "last_activity"
+            ],
+            "default": "days_open"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "count",
+        "deep_links",
+        "definitions",
+        "filter_context",
+        "note",
+        "organization",
+        "organization_id",
+        "pay",
+        "reqs",
+        "sort",
+        "status",
+        "timezone",
+        "truncated"
+      ]
+    },
+    "get_source_performance": {
+      "title": "Source performance",
+      "description_sha256": "ed4936c9dfcbb94d47394e5606351e932135ba29a48efc9c5b1d2b1da09fb32d",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "view": {
+            "type": "string"
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          },
+          "group_by": {
+            "type": "string",
+            "enum": [
+              "category",
+              "source",
+              "req"
+            ],
+            "default": "category"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "count",
+        "deep_links",
+        "definitions",
+        "filter_context",
+        "group_by",
+        "groups",
+        "note",
+        "organization",
+        "organization_id",
+        "timezone",
+        "truncated"
+      ]
+    },
+    "glossary": {
+      "title": "Glossary",
+      "description_sha256": "754902ee953ad5457f470ae1bada6bcc264027d4f8ed8d8a3c696e1448b0fed1",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "as_of",
+        "built_at",
+        "deep_links",
+        "filter_context",
+        "funnel",
+        "glossary",
+        "note",
+        "organization",
+        "organization_id",
+        "period",
+        "requisitions",
+        "time_phrases",
+        "timezone"
+      ]
+    },
+    "list_organizations": {
+      "title": "List organizations",
+      "description_sha256": "478554c9115c16d2fa643e583e337097a7f7e0de5f52efde16d3429130e9d1a6",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "organizations"
+      ]
+    },
+    "list_views": {
+      "title": "List views",
+      "description_sha256": "de466f85c1ab6a5e1e5f6e9cf9899847011f00cb0f48d26e4b1315a27003eb2b",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "organization",
+        "views"
+      ]
+    },
+    "save_view": {
+      "title": "Save a view",
+      "description_sha256": "762a1583718682842e6c774a953b3595ba1ea34475849fa37b109a5058b1d183",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "last_90d",
+              "last_365d"
+            ]
+          },
+          "hiring_managers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include_reports": {
+            "type": "boolean"
+          },
+          "recruiters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "req_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "output_keys": [
+        "filters",
+        "organization",
+        "saved",
+        "views"
+      ]
+    }
+  }
+}

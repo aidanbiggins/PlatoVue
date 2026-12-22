@@ -9,6 +9,7 @@
 import { openReqParityFixture, PARITY_CUTOFF } from '../../productivity-dashboard/services/__tests__/fixtures/openReqParityFixture';
 import { transformRawData } from '../../productivity-dashboard/services/rowTransform';
 import { runEnrichmentPipeline } from '../../productivity-dashboard/services/enrichment';
+import { withoutUndoneOffers } from '../../productivity-dashboard/services/undoneOffers';
 import { withoutRemovedApplications } from '../../productivity-dashboard/services/removedInAts';
 import { reviewQueueIds, withoutReviewQueues } from '../../productivity-dashboard/services/requisitionPurpose';
 import { applySourceFilter } from '../../productivity-dashboard/services/sourceFilter';
@@ -45,7 +46,7 @@ function browserPath(raw: RawOrgRows, stored: Record<string, unknown>, sources?:
   const enriched = runEnrichmentPipeline({ requisitions: data.requisitions, candidates: data.candidates, events: data.events, users: data.users });
   const store = { requisitions: enriched.requisitions, candidates: enriched.candidates, events: data.events, users: enriched.users };
   const config = liveConfig(stored);
-  const present = withoutRemovedApplications(store);
+  const present = withoutUndoneOffers(withoutRemovedApplications(store));
   // The provider asks the kits ever booked of presentDataStore: review queues still in.
   const bookedKits = bookedKitsOf(present.events);
   const hiring = withoutReviewQueues(present, reviewQueueIds(config));

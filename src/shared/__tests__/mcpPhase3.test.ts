@@ -74,6 +74,12 @@ describe('saved views', () => {
     const again = viewsPatch({ mcp_views: patch.mcp_views }, ORG, 'exec-team-view', { recruiters: ['Ana Ruiz'] }, new Date('2026-10-15T00:00:00Z'));
     expect(again.mcp_views[ORG]['exec-team-view'].filters).toEqual({ recruiters: ['Ana Ruiz'] });
     expect(Object.keys(again.mcp_views[ORG])).toEqual(['exec-team-view']);
+    // A case variant replaces the stored view: one view, under the new spelling.
+    const lower = viewsPatch({}, ORG, 'team-west', { departments: ['Sales'] }, NOW);
+    const variant = viewsPatch({ mcp_views: { ...lower.mcp_views, [ORG_B]: existing.mcp_views[ORG_B] } }, ORG, 'Team-West', { recruiters: ['Ana Ruiz'] }, new Date('2026-10-16T00:00:00Z'));
+    expect(Object.keys(variant.mcp_views[ORG])).toEqual(['Team-West']);
+    expect(variant.mcp_views[ORG]['Team-West'].filters).toEqual({ recruiters: ['Ana Ruiz'] });
+    expect(variant.mcp_views[ORG_B].old).toBeDefined();
   });
 
   test('viewsFrom lists one organization newest first; viewDeletePatch removes one and says whether it existed', () => {
@@ -94,6 +100,17 @@ describe('saved views', () => {
     expect(Object.keys(del.patch.mcp_views[ORG])).toEqual(['b']);
     expect(del.patch.mcp_views[ORG_B].c).toBeDefined();
     expect(viewDeletePatch(prefs, ORG, 'zzz').removed).toBe(false);
+    expect(viewDeletePatch(prefs, ORG, 'zzz').name).toBe('zzz');
+    // Any case finds the stored key, as every lookup does.
+    const mixed = viewDeletePatch(prefs, ORG, 'B');
+    expect(mixed.removed).toBe(true);
+    expect(mixed.name).toBe('b');
+    expect(Object.keys(mixed.patch.mcp_views[ORG])).toEqual(['a']);
+    // Two spellings stored before names were case-insensitive: the exact one is removed, not the first found.
+    const twoSpellings = { mcp_views: { [ORG]: { 'team-west': { filters: {}, saved_at: '2026-10-01T00:00:00.000Z' }, 'Team-West': { filters: {}, saved_at: '2026-10-02T00:00:00.000Z' } } } };
+    const exact = viewDeletePatch(twoSpellings, ORG, 'Team-West');
+    expect(exact.name).toBe('Team-West');
+    expect(Object.keys(exact.patch.mcp_views[ORG])).toEqual(['team-west']);
   });
 
   test('mergeViewIntoInput: explicit keys win; dates and period displace each other', () => {

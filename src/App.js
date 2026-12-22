@@ -8,6 +8,9 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { Analytics } from '@vercel/analytics/react';
 import { publicPageEvent } from './publicAnalytics';
 import { lazyWithRetry } from './productivity-dashboard/utils/lazyWithRetry';
+import { safeReturnUrl } from './lib/safeReturnUrl';
+import { isEmailLandingSearch } from './lib/emailLink';
+import { requestedWorkspace, workspaceToOpen } from './lib/workspaceLink';
 
 // The signed-out front door (/) ships only the landing page. Everything a
 // visitor reaches after signing in, and the other public pages, load as their
@@ -46,35 +49,12 @@ export function sessionMayExist() {
   return /access_token=|refresh_token=|error_description=/.test(hash) || /[?&]code=/.test(search);
 }
 
-// Sanitize returnUrl to prevent open redirect attacks
-// Only allows relative paths starting with /
-function sanitizeReturnUrl(url) {
-  if (!url) return '/';
-  // Block absolute URLs, protocol-relative URLs, and special protocols
-  if (
-    url.startsWith('//') ||
-    url.startsWith('http:') ||
-    url.startsWith('https:') ||
-    url.includes('://') ||
-    // eslint-disable-next-line no-script-url
-    url.startsWith('javascript:') ||
-    url.startsWith('data:')
-  ) {
-    console.warn('[sanitizeReturnUrl] Blocked potentially malicious returnUrl:', url);
-    return '/';
-  }
-  // Ensure it starts with /
-  if (!url.startsWith('/')) {
-    return '/' + url;
-  }
-  return url;
-}
-
 // Login route that redirects logged-in users to returnUrl or home
 function LoginRoute() {
   const { user, loading } = useAuth();
   const [searchParams] = useSearchParams();
-  const returnUrl = sanitizeReturnUrl(searchParams.get('returnUrl'));
+  // Only a path on this site (lib/safeReturnUrl): never another host.
+  const returnUrl = safeReturnUrl(searchParams.get('returnUrl'));
 
   // Wait for auth to finish loading before deciding
   if (loading) {
@@ -89,16 +69,22 @@ function LoginRoute() {
   return <RouteSuspense><Login /></RouteSuspense>;
 }
 
-// Protected route wrapper
+/** Sign-in, then back to this exact path and query. */
+function signInFirst(location) {
+  return `/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}`;
+}
+
+// Protected route wrapper: a signed-out visitor signs in and comes back here.
 function ProtectedRoute({ children }) {
   const { user, loading, orgLoading } = useAuth();
+  const location = useLocation();
 
   if (loading || orgLoading) {
     return LOADING;
   }
 
   if (!user) {
-    return <Navigate to="/login" />;
+    return <Navigate to={signInFirst(location)} replace />;
   }
 
   return <RouteSuspense>{children}</RouteSuspense>;
@@ -112,17 +98,34 @@ function ConnectApproveRoute() {
   const location = useLocation();
   if (loading || orgLoading) return LOADING;
   if (!user && !supabaseUser) {
-    return <Navigate to={`/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+    return <Navigate to={signInFirst(location)} replace />;
   }
   return <RouteSuspense><ConnectApprovePage /></RouteSuspense>;
 }
 
 // Home route - shows landing page for unauthenticated users, dashboard for authenticated
-function HomeRoute({ requireSignIn = false }) {
-  const { user, loading, orgLoading, supabaseUser } = useAuth();
+function HomeRoute({ requireSignIn: routeRequiresSignIn = false }) {
+  const { user, loading, orgLoading, supabaseUser, currentOrg, switchOrganization } = useAuth();
   const location = useLocation();
+  // A link from the Monday email always goes through sign-in, never to the landing page.
+  const requireSignIn = routeRequiresSignIn || isEmailLandingSearch(location.search);
   // Read once per mount: whether to show the landing page before auth settles.
   const [mayHaveSession] = React.useState(sessionMayExist);
+  // A link that names its workspace opens there for a member (lib/workspaceLink),
+  // before the app shell mounts and loads the other workspace's data. Read
+  // once, from the address this route arrived on, and acted on once: a later
+  // switch in the sidebar must not be undone while ?workspace= is still there.
+  const [requested] = React.useState(() => requestedWorkspace(location.search));
+  const [workspaceSettled, setWorkspaceSettled] = React.useState(false);
+  const membershipsKnown = !loading && !orgLoading && !!user;
+  const switchTo = !workspaceSettled && membershipsKnown
+    ? workspaceToOpen(requested, (user.memberships ?? []).map(m => m.organization_id), currentOrg?.id)
+    : null;
+  React.useEffect(() => {
+    if (workspaceSettled || !membershipsKnown) return;
+    setWorkspaceSettled(true);
+    if (switchTo) switchOrganization(switchTo);
+  }, [workspaceSettled, membershipsKnown, switchTo, switchOrganization]);
 
   // With a session on its way, fetch the app shell while auth checks it.
   React.useEffect(() => {
@@ -148,8 +151,13 @@ function HomeRoute({ requireSignIn = false }) {
   // Unauthenticated users see the landing page
   // Check both user (AuthUser) and supabaseUser to be safe
   if (!user && !supabaseUser) {
-    if (requireSignIn) return <Navigate to={`/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+    if (requireSignIn) return <Navigate to={signInFirst(location)} replace />;
     return <LandingPage />;
+  }
+
+  // Switching to the workspace the link names: the shell waits for it.
+  if (switchTo) {
+    return LOADING;
   }
 
   // Authenticated users see the V2 dashboard

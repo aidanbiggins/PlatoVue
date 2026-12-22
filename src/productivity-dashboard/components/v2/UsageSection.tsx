@@ -163,6 +163,10 @@ export function describeActivity(a: RecentActivity): string {
       return 'Weekly planning session';
     case 'import_guide':
       return 'Opened the import guide';
+    case 'email_link_opened':
+      return d.path_kind === 'role' ? 'Opened a role from the weekly email'
+        : d.path_kind === 'command_center' ? 'Opened Command Center from the weekly email'
+        : 'Opened a link in the weekly email';
     default:
       return a.eventType.replace(/_/g, ' ');
   }

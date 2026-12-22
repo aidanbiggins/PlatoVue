@@ -22,7 +22,7 @@ const TLDR_ITEMS = [
   'No ad tech or session recording',
   'Cookieless visit counts on public pages only',
   'AI is opt-in and BYOK only',
-  'Candidate names never go to AI, shares or downloads',
+  'PlatoVue never adds candidate names to AI requests, shares or downloads',
   'Row-level security on all data',
 ];
 
@@ -51,7 +51,7 @@ export function PrivacyPage() {
             <br />
             <span className="text-muted-foreground">We keep it that way.</span>
           </h1>
-          <p className="lp-caption mt-4">Last updated October 2026</p>
+          <p className="lp-caption mt-4">Last updated December 2026</p>
         </div>
       </header>
 
@@ -93,9 +93,15 @@ export function PrivacyPage() {
                 Email address and organization membership, managed through
                 secure authentication.
               </Item>
+              <Item term="Monday email">
+                Members of an organization with its own data get an email
+                every Monday with the roles that need them, their open actions
+                and what changed last week; it never carries candidate names,
+                and each member can turn it off from the email or in Settings.
+              </Item>
               <Item term="Product analytics">
-                Lightweight usage counts &mdash; which tabs you visit, when you
-                generate a brief. No candidate names, no PII, no browsing
+                Lightweight usage counts &mdash; which tabs you visit and how you
+                got there, when you generate a brief. No candidate names, no PII, no browsing
                 history.
               </Item>
             </dl>

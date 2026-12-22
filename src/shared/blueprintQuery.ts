@@ -42,7 +42,10 @@ export type BlueprintQueryResult =
       /** The Hiring Blueprint page's address for this plan: path and the params it reads. */
       link: { path: string; params: Record<string, string> };
     }
-  | { ok: false; error: string; did_you_mean?: string[] };
+  | BlueprintRefusal;
+
+/** Why a plan was refused, as the connector's error codes (server/mcpErrors.mjs), with the input at fault. */
+export interface BlueprintRefusal { ok: false; error: string; code: 'unknown_function' | 'invalid_plan'; param?: keyof BlueprintQueryInput; did_you_mean?: string[] }
 
 const BLUEPRINT_PATH = '/plan/hiring-blueprint';
 const CONFIDENCES: BlueprintConfidence[] = [50, 75, 90];
@@ -51,13 +54,15 @@ const clean = (v: string | null | undefined) => (typeof v === 'string' ? v.trim(
 const uniq = (values: Array<string | null | undefined>) => [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
 
 /** One value of `field` (case-insensitive) among the values the rows hold; an error that says what is there otherwise. */
-function resolveValue(label: string, wanted: string, present: string[]): { ok: true; value: string } | { ok: false; error: string; did_you_mean?: string[] } {
+function resolveValue(param: keyof BlueprintQueryInput, label: string, wanted: string, present: string[]): { ok: true; value: string } | BlueprintRefusal {
   const hit = present.find(v => v.toLowerCase() === wanted.toLowerCase());
   if (hit) return { ok: true, value: hit };
   const near = closestMatches(wanted, present);
   return {
     ok: false,
     error: `No ${label} named "${wanted}" in this organization's requisitions.${near.length ? ` Did you mean: ${near.join(', ')}?` : ` Available: ${present.slice(0, 12).join(', ')}${present.length > 12 ? ', ...' : ''}.`}`,
+    code: param === 'function' ? 'unknown_function' : 'invalid_plan',
+    param,
     ...(near.length ? { did_you_mean: near } : {}),
   };
 }
@@ -95,33 +100,33 @@ const utcDayOf = (date: Date) => new Date(Date.UTC(date.getUTCFullYear(), date.g
 /** A plan for a role, hires and start date, from prepared rows. `now` is the data date (the snapshot's as-of). */
 export function blueprintFromRows(rows: QueryRows, input: BlueprintQueryInput, options: { now: Date }): BlueprintQueryResult {
   const present = blueprintOptions(rows);
-  if (present.functions.length === 0) return { ok: false, error: 'This organization has no requisitions with a function recorded, so there is no role to plan.' };
+  if (present.functions.length === 0) return { ok: false, error: 'This organization has no requisitions with a function recorded, so there is no role to plan.', code: 'invalid_plan' };
 
   const wantedFunction = clean(input.function);
-  if (!wantedFunction) return { ok: false, error: `Name the function. Available: ${present.functions.slice(0, 12).join(', ')}.` };
-  const fn = resolveValue('function', wantedFunction, present.functions);
+  if (!wantedFunction) return { ok: false, error: `Name the function. Available: ${present.functions.slice(0, 12).join(', ')}.`, code: 'unknown_function', param: 'function' };
+  const fn = resolveValue('function', 'function', wantedFunction, present.functions);
   if (!fn.ok) return fn;
 
-  const resolveOptional = (label: string, raw: string | null | undefined, values: string[]) => {
+  const resolveOptional = (param: keyof BlueprintQueryInput, label: string, raw: string | null | undefined, values: string[]) => {
     const wanted = clean(raw);
-    return wanted ? resolveValue(label, wanted, values) : ({ ok: true, value: '' } as const);
+    return wanted ? resolveValue(param, label, wanted, values) : ({ ok: true, value: '' } as const);
   };
-  const level = resolveOptional(`level in ${fn.value}`, input.level, present.levelsOf(fn.value));
+  const level = resolveOptional('level', `level in ${fn.value}`, input.level, present.levelsOf(fn.value));
   if (!level.ok) return level;
-  const family = resolveOptional('job family', input.job_family, present.families);
+  const family = resolveOptional('job_family', 'job family', input.job_family, present.families);
   if (!family.ok) return family;
-  const location = resolveOptional('location type', input.location_type, present.locations);
+  const location = resolveOptional('location_type', 'location type', input.location_type, present.locations);
   if (!location.ok) return location;
-  const office = resolveOptional('office', input.office, present.offices);
+  const office = resolveOptional('office', 'office', input.office, present.offices);
   if (!office.ok) return office;
 
   const hires = input.hires === undefined || input.hires === null ? 1 : input.hires;
-  if (!Number.isInteger(hires) || hires < 1 || hires > QUESTION_MAX_HIRES) return { ok: false, error: `hires must be a whole number from 1 to ${QUESTION_MAX_HIRES}.` };
+  if (!Number.isInteger(hires) || hires < 1 || hires > QUESTION_MAX_HIRES) return { ok: false, error: `hires must be a whole number from 1 to ${QUESTION_MAX_HIRES}.`, code: 'invalid_plan', param: 'hires' };
   const confidence = (input.confidence === undefined || input.confidence === null ? 75 : input.confidence) as BlueprintConfidence;
-  if (!CONFIDENCES.includes(confidence)) return { ok: false, error: 'confidence must be 50, 75 or 90.' };
+  if (!CONFIDENCES.includes(confidence)) return { ok: false, error: 'confidence must be 50, 75 or 90.', code: 'invalid_plan', param: 'confidence' };
   const startBy = clean(input.start_by);
   const target = startBy ? parseDay(/^\d{4}-\d{2}-\d{2}$/.test(startBy) ? startBy : null) : null;
-  if (startBy && (!target || target.toISOString().slice(0, 10) !== startBy)) return { ok: false, error: 'start_by must be a real date as YYYY-MM-DD.' };
+  if (startBy && (!target || target.toISOString().slice(0, 10) !== startBy)) return { ok: false, error: 'start_by must be a real date as YYYY-MM-DD.', code: 'invalid_plan', param: 'start_by' };
 
   const profile = { function: fn.value, level: level.value, jobFamily: family.value, locationType: location.value, office: office.value || undefined };
   const kickoff = utcDayOf(options.now);
@@ -130,7 +135,7 @@ export function blueprintFromRows(rows: QueryRows, input: BlueprintQueryInput, o
   try {
     plan = buildBlueprint({ profile, hires, kickoff, target, confidence, benchmarks, hmFriction: [], config: rows.config, outreach: null });
   } catch (error) {
-    if (error instanceof NoMeasuredHiresError) return { ok: false, error: error.message };
+    if (error instanceof NoMeasuredHiresError) return { ok: false, error: error.message, code: 'invalid_plan' };
     throw error;
   }
   const summary = summarizeBlueprint(plan, { profile, hires, confidence, kickoff });

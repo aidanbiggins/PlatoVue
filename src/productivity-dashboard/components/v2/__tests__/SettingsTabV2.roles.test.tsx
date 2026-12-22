@@ -48,10 +48,10 @@ describe('SettingsTabV2 by role', () => {
     expect(within(rail()).getByRole('button', { name: 'Response targets' }).getAttribute('aria-current')).toBeNull();
   });
 
-  it('lists all eighteen settings for an admin, with a picker in its place on a phone', () => {
+  it('lists all nineteen settings for an admin, with a picker in its place on a phone', () => {
     mockCanManage = true;
     render(<SettingsTabV2 defaultSubView="data-import" />);
-    expect(within(rail()).getAllByRole('button')).toHaveLength(18);
+    expect(within(rail()).getAllByRole('button')).toHaveLength(19);
     // Below lg the rail folds into one grouped picker.
     expect(screen.getByRole('combobox', { name: 'Settings page' }).textContent).toContain('Import');
   });
@@ -62,7 +62,7 @@ describe('SettingsTabV2 by role', () => {
     expect(within(rail()).getAllByRole('button').map(b => b.textContent)).toEqual([
       'Greenhouse', 'Juicebox', 'Interview recordings', 'Connected apps', 'AI assistance',
       'Counting rules', 'Stage mapping', 'Interview steps', 'Response targets', 'Pipeline targets',
-      'Organization and access', 'Org structure', 'Usage analytics',
+      'Organization and access', 'Org structure', 'Usage analytics', 'Weekly email',
       'Data masking', 'Privacy policy',
       'Import recruiting data', 'Column mapping', 'Status mapping',
     ]);
@@ -110,14 +110,14 @@ describe('SettingsTabV2 by role', () => {
     expect(screen.getByText('IMPORT FORM')).toBeTruthy();
   });
 
-  it('shows a member only the privacy pages and their own connected apps', () => {
+  it('shows a member only the privacy pages, their own connected apps and their weekly email', () => {
     mockCanManage = false;
     render(<SettingsTabV2 defaultSubView="data-masking" />);
-    expect(within(rail()).getAllByRole('button').map(b => b.textContent)).toEqual(['Connected apps', 'Data masking', 'Privacy policy']);
+    expect(within(rail()).getAllByRole('button').map(b => b.textContent)).toEqual(['Connected apps', 'Weekly email', 'Data masking', 'Privacy policy']);
     // Connections holds only their own connected apps; no admin pages.
     expect(within(rail()).queryByRole('button', { name: 'Organization and access' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'AI' })).toBeNull();
-    // Three pages fold into a pill group on a phone, not a list.
+    // Four pages fold into a pill group on a phone, not a list.
     expect(screen.getByRole('group', { name: 'Settings page' })).toBeTruthy();
   });
 

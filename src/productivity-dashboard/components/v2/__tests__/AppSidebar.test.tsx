@@ -8,6 +8,7 @@ import type { OutreachSnapshot } from '../../../types/outreach';
 import type { JuiceboxConnection } from '../../../services/juiceboxIntegrationService';
 import { defaultNavLayout, moveNavEntry, removeNavEntry } from '../../../services/navLayout';
 import { resetNavLayoutStoreForTests } from '../../../hooks/useNavLayout';
+import { bindNavVia, clearNavVia, pendingNavVia, takeNavVia } from '../../../services/tabViewPayload';
 
 let mockUser: { id: string } | null = null;
 jest.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: mockUser }) }));
@@ -555,6 +556,20 @@ describe('AppSidebar arranged by the person', () => {
     expect(screen.getAllByText('Offers')).toHaveLength(1);
     fireEvent.click(within(removed).getByText('Leader View'));
     expect(defaultProps.onTabChange).toHaveBeenCalledWith('leader-view');
+  });
+
+  it('marks a row click as reached from the sidebar, and a Removed row as from its fold', () => {
+    saved(removeNavEntry(defaultNavLayout(NAV_CATALOG), 'tab:leader-view'));
+    render(<AppSidebar {...defaultProps} activeTab="plan" />);
+    fireEvent.click(screen.getByText('Hiring blueprint'));
+    expect(pendingNavVia()).toEqual({ via: 'sidebar', path: null });
+    // The shell's navigation call gives the marker its path; the next page view takes it.
+    bindNavVia('/plan/hiring-blueprint');
+    expect(takeNavVia('/plan/hiring-blueprint')).toBe('sidebar');
+    const removed = screen.getByText('Removed').closest('li') as HTMLElement;
+    fireEvent.click(within(removed).getByText('Leader View'));
+    expect(pendingNavVia()).toEqual({ via: 'sidebar_fold', path: null });
+    clearNavVia();
   });
 
   it('customizes in place: remove, put back, reset, done, each change kept and saved', async () => {

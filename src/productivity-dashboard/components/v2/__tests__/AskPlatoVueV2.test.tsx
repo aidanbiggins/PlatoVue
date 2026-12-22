@@ -8,10 +8,15 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { AskPlatoVueV2 } from '../AskPlatoVueV2';
 import { ASSISTANT_CANVAS_HELP } from '../assistant/assistantCanvasHelp';
-import { buildAnonymizationMaps, buildSimpleFactPack } from '../../../services/askFactPackService';
+import { buildAnonymizationMaps, buildSimpleFactPack, checkFactPackForPII } from '../../../services/askFactPackService';
 import { buildOutreachSummary } from '../../../services/outreachService';
 import { DEFAULT_CONFIG } from '../../../types/config';
-import { UserRole, type User } from '../../../types/entities';
+import {
+  CanonicalStage, Function, HeadcountType, LocationRegion, LocationType, RequisitionStatus, UserRole,
+  type Requisition, type User,
+} from '../../../types/entities';
+import type { PaceReport } from '../../../services/paceService';
+import { HMActionType, type HMPendingAction } from '../../../types/hmTypes';
 import type { AskFactPack } from '../../../types/askTypes';
 import type { OutreachSnapshot, OutreachSummary } from '../../../types/outreach';
 import type { SourcingActivityRow } from '../../../services/juiceboxIntegrationService';
@@ -43,7 +48,8 @@ jest.mock('../assistant/AssistantCanvas', () => ({
 
 const mockMask = (value: string) => value;
 jest.mock('../../../contexts/DataMaskingContext', () => ({ useDataMasking: () => ({ mask: mockMask }) }));
-jest.mock('../../../services/actionQueueService', () => ({ loadManualActions: () => [] }));
+// The queue is composed as Command Center composes it; no manual actions here.
+jest.mock('../../../services/actionQueueService', () => ({ ...jest.requireActual('../../../services/actionQueueService'), loadManualActions: () => [] }));
 
 const USERS: User[] = [
   { user_id: 'u-amy', name: 'Amy', role: UserRole.Recruiter, team: null, manager_user_id: null, email: 'amy@company.test' },
@@ -146,6 +152,91 @@ describe('AskPlatoVueV2 workspace pack', () => {
     } finally {
       delete store.snapshots;
       delete store.snapshotEvents;
+    }
+  });
+});
+
+describe('AskPlatoVueV2 action queue: not loaded vs loaded and empty', () => {
+  const state = mockDashboard.state as Record<string, unknown>;
+  const env = process.env as Record<string, string | undefined>;
+
+  it('passes no queue while the worker is still running, and an empty one once it has finished', () => {
+    const was = { ccWorkerData: state.ccWorkerData, workerCCDone: state.workerCCDone, nodeEnv: env.NODE_ENV };
+    try {
+      // Production waits for the worker: until it finishes, the queue is not loaded.
+      env.NODE_ENV = 'production';
+      state.ccWorkerData = null;
+      state.workerCCDone = false;
+      const { unmount } = render(<AskPlatoVueV2 />);
+      const running = jest.mocked(buildSimpleFactPack).mock.calls[0][0];
+      expect(running.actionQueue).toBeUndefined();
+      expect(mockCanvasPacks[mockCanvasPacks.length - 1].actions.available).toBe(false);
+      unmount();
+
+      // Finished with nothing open: loaded and empty.
+      jest.mocked(buildSimpleFactPack).mockClear();
+      state.ccWorkerData = { pendingActions: [] };
+      state.workerCCDone = true;
+      render(<AskPlatoVueV2 />);
+      const done = jest.mocked(buildSimpleFactPack).mock.calls[0][0];
+      expect(done.actionQueue).toEqual([]);
+      const pack = mockCanvasPacks[mockCanvasPacks.length - 1];
+      expect(pack.actions.available).toBe(true);
+      expect(pack.actions.note).toBe('There are no open actions in this scope.');
+    } finally {
+      env.NODE_ENV = was.nodeEnv;
+      state.ccWorkerData = was.ccWorkerData;
+      state.workerCCDone = was.workerCCDone;
+    }
+  });
+
+  it('counts the queue Command Center shows: pace actions too, so no HM action is not "no open actions"', () => {
+    const store = mockDashboard.state.dataStore as Record<string, unknown>;
+    const was = { ccWorkerData: state.ccWorkerData, requisitions: store.requisitions };
+    const req: Requisition = {
+      req_id: 'REQ-1', req_title: 'Software Engineer', function: Function.Engineering, job_family: 'Engineering', level: 'L4',
+      location_type: LocationType.Remote, location_region: LocationRegion.AMER, location_city: null,
+      comp_band_min: null, comp_band_max: null, opened_at: new Date('2026-08-01T00:00:00Z'), closed_at: null,
+      status: RequisitionStatus.Open, hiring_manager_id: null, recruiter_id: 'u-amy', business_unit: null,
+      headcount_type: HeadcountType.New, priority: null, target_start_date: null, candidate_slate_required: false, search_firm_used: false,
+    };
+    const pace: PaceReport = {
+      asOf: NOW,
+      lines: [{ stage: CanonicalStage.SCREEN, days: 5, source: 'hires', hires: 20 }],
+      behind: [{ candidateId: 'cand-1', reqId: 'REQ-1', stage: CanonicalStage.SCREEN, since: new Date('2026-09-20T00:00:00Z'), days: 10 }],
+      measured: {},
+      unknownStart: 0,
+    };
+    try {
+      store.requisitions = [req];
+      state.ccWorkerData = { pendingActions: [], pace };
+      render(<AskPlatoVueV2 />);
+      const pack = mockCanvasPacks[mockCanvasPacks.length - 1];
+      expect(pack.actions.available).toBe(true);
+      expect(pack.actions.note).toBeUndefined();
+      expect(pack.control_tower.action_summary.total_open).toBe(1);
+      expect(pack.actions.by_owner_type.recruiter).toBe(1);
+      // A pace action is about waiting candidates: the pack names none of them.
+      expect(checkFactPackForPII(pack)).toEqual([]);
+      expect(JSON.stringify(pack)).not.toContain('cand-1');
+
+      // An HM action (built as Command Center builds it) carries no candidate either.
+      mockCanvasPacks.length = 0;
+      const hm: HMPendingAction = {
+        actionType: HMActionType.FEEDBACK_DUE, hmUserId: 'u-bob', hmName: 'Bob', reqId: 'REQ-1', reqTitle: 'Software Engineer',
+        candidateId: 'cand-zq7731', atsCandidateId: 'ats-zq7731', triggerDate: new Date('2026-09-25T00:00:00Z'),
+        daysWaiting: 5, daysOverdue: 2, suggestedAction: 'Submit interview feedback',
+      };
+      state.ccWorkerData = { pendingActions: [hm], pace };
+      render(<AskPlatoVueV2 />);
+      const withHm = mockCanvasPacks[mockCanvasPacks.length - 1];
+      expect(withHm.control_tower.action_summary.total_open).toBe(2);
+      expect(withHm.actions.by_owner_type.hiring_manager).toBe(1);
+      expect(checkFactPackForPII(withHm)).toEqual([]);
+      expect(JSON.stringify(withHm)).not.toMatch(/zq7731|cand-1/);
+    } finally {
+      state.ccWorkerData = was.ccWorkerData;
+      store.requisitions = was.requisitions;
     }
   });
 });

@@ -10,6 +10,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { useOutreach, useOutreachSource } from '../useOutreach';
 import { OUTREACH_STALE_MS, getOutreachSnapshot, refreshOutreach, resetOutreach } from '../../services/outreachStore';
 import * as service from '../../services/juiceboxIntegrationService';
+import { FIRST_SYNC_WEEKS, syncWeeks } from '../../../shared/juiceboxSync';
 import type { JuiceboxConnection, SourcingActivityRow } from '../../services/juiceboxIntegrationService';
 
 let mockOrgId: string | null = 'org-a';
@@ -104,12 +105,16 @@ it('reads the status, then the ledger, then the rows, then the ledger again, so 
 describe('a sync that replaces a week while the ledger and rows are read', () => {
   const OLD = '2026-09-28T13:00:00Z';
   const NEW = '2026-09-28T19:00:00Z';
-  const ledger = (syncedAt: string) => [{ week_start: '2026-09-14', synced_at: syncedAt, truncated: false }];
+  // A week a sync can still write, counted from today: the check skips older weeks,
+  // so a fixed date here stops being checked once it ages out.
+  const WEEK = syncWeeks(new Date(), FIRST_SYNC_WEEKS)[0].weekStart;
+  const rowAt = (o: Partial<SourcingActivityRow> = {}) => row({ week_start: WEEK, ...o });
+  const ledger = (syncedAt: string) => [{ week_start: WEEK, synced_at: syncedAt, truncated: false }];
 
   it('reads both once more when the week was replaced after the ledger read, and pairs the new ledger row with the new rows', async () => {
     // Ledger read at the old sync; the new sync commits; the rows come back new.
     mocked.loadSourcingWeeks.mockResolvedValueOnce(ledger(OLD)).mockResolvedValue(ledger(NEW));
-    mocked.loadSourcingActivity.mockResolvedValue([row({ contacted: 25, synced_at: NEW })]);
+    mocked.loadSourcingActivity.mockResolvedValue([rowAt({ contacted: 25, synced_at: NEW })]);
     const hook = renderHook(() => useOutreachSource());
     await waitFor(() => expect(hook.result.current.rows).toHaveLength(1));
     expect(mocked.loadSourcingActivity).toHaveBeenCalledTimes(2);
@@ -121,7 +126,7 @@ describe('a sync that replaces a week while the ledger and rows are read', () =>
   it('reads both once more when the week was replaced after the rows read', async () => {
     // Rows read at the old sync; the new sync commits before the second ledger read.
     mocked.loadSourcingWeeks.mockResolvedValueOnce(ledger(OLD)).mockResolvedValue(ledger(NEW));
-    mocked.loadSourcingActivity.mockResolvedValueOnce([row({ synced_at: OLD })]).mockResolvedValue([row({ contacted: 25, synced_at: NEW })]);
+    mocked.loadSourcingActivity.mockResolvedValueOnce([rowAt({ synced_at: OLD })]).mockResolvedValue([rowAt({ contacted: 25, synced_at: NEW })]);
     const hook = renderHook(() => useOutreachSource());
     await waitFor(() => expect(hook.result.current.rows).toHaveLength(1));
     expect(mocked.loadSourcingActivity).toHaveBeenCalledTimes(2);
@@ -132,7 +137,7 @@ describe('a sync that replaces a week while the ledger and rows are read', () =>
   it('reads a week that was quiet and now has rows once more, though no row disagrees with the ledger', async () => {
     // The week was read quiet (no rows); a sync commits rows for it after the rows read.
     mocked.loadSourcingWeeks.mockResolvedValueOnce(ledger(OLD)).mockResolvedValue(ledger(NEW));
-    mocked.loadSourcingActivity.mockResolvedValueOnce([]).mockResolvedValue([row({ contacted: 25, synced_at: NEW })]);
+    mocked.loadSourcingActivity.mockResolvedValueOnce([]).mockResolvedValue([rowAt({ contacted: 25, synced_at: NEW })]);
     const hook = renderHook(() => useOutreachSource());
     await waitFor(() => expect(hook.result.current.rows).toHaveLength(1));
     expect(mocked.loadSourcingActivity).toHaveBeenCalledTimes(2);
@@ -142,7 +147,7 @@ describe('a sync that replaces a week while the ledger and rows are read', () =>
   it('reads once more at most, and keeps a mismatch that stays as it was read', async () => {
     // Old three writes, failed part way: the rows are new, the ledger row old, and stay so.
     mocked.loadSourcingWeeks.mockResolvedValue(ledger(OLD));
-    mocked.loadSourcingActivity.mockResolvedValue([row({ synced_at: NEW })]);
+    mocked.loadSourcingActivity.mockResolvedValue([rowAt({ synced_at: NEW })]);
     const hook = renderHook(() => useOutreachSource());
     await waitFor(() => expect(hook.result.current.rows).toHaveLength(1));
     expect(mocked.loadSourcingActivity).toHaveBeenCalledTimes(2);
@@ -168,7 +173,7 @@ describe('a sync that replaces a week while the ledger and rows are read', () =>
     // A sync replaced the week, then failed on a later one: the week is new, last_synced_at is not.
     mocked.getJuiceboxConnection.mockResolvedValue({ ...connected(OLD), last_sync_error: 'week write failed: timeout' });
     mocked.loadSourcingWeeks.mockResolvedValue(ledger(NEW));
-    mocked.loadSourcingActivity.mockResolvedValue([row({ contacted: 25, synced_at: NEW })]);
+    mocked.loadSourcingActivity.mockResolvedValue([rowAt({ contacted: 25, synced_at: NEW })]);
     await act(async () => { await refreshOutreach('org-a'); });
     expect(mocked.loadSourcingActivity).toHaveBeenCalledTimes(2);
     expect(hook.result.current.rows?.[0].contacted).toBe(25);

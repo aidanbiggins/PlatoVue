@@ -1,6 +1,6 @@
 /**
- * OnboardingEmailsAdminV2 — the super-admin editor for the wording of the two
- * onboarding emails (Welcome, Reminder). One editor each: subject, message,
+ * OnboardingEmailsAdminV2 — the super-admin editor for the wording of the
+ * onboarding emails (Welcome, Reminder, Greenhouse ready). One editor each: subject, message,
  * button label, footer and an optional reply-to, with a live preview written
  * by the same rules as the server (utils/onboardingEmailTemplate.ts) and a
  * "Send me a test" that mails the SAVED wording to the signed-in admin only.
@@ -57,7 +57,7 @@ function EmailPreview({ draft }: { draft: OnboardingEmailDraft }) {
   );
 }
 
-function EmailEditor({ kind, title, when, template, api }: { kind: OnboardingEmailKind; title: string; when: string; template: OnboardingEmailTemplate; api: Pick<Api, 'save' | 'sendTest'> }) {
+function EmailEditor({ kind, title, name, when, template, api }: { kind: OnboardingEmailKind; title: string; name: string; when: string; template: OnboardingEmailTemplate; api: Pick<Api, 'save' | 'sendTest'> }) {
   const id = useId();
   const [saved, setSaved] = useState(template);
   const [draft, setDraft] = useState<OnboardingEmailDraft>(() => draftOf(template));
@@ -150,7 +150,7 @@ function EmailEditor({ kind, title, when, template, api }: { kind: OnboardingEma
         blockedReason={firstError}
         error={saveError}
         savedMessage={savedMessage}
-        subject={`the ${title.toLowerCase()} email`}
+        subject={`the ${name} email`}
       />
     </SettingsSection>
   );
@@ -171,11 +171,11 @@ export function OnboardingEmailsAdminV2() {
       <Notice tone="neutral" role="none" compact>
         Changes apply to the next email sent. Every view and save is logged.
       </Notice>
-      {EMAIL_KINDS.map(({ kind, title, when }) => {
+      {EMAIL_KINDS.map(({ kind, title, name, when, migration }) => {
         const template = load.data.find(row => row.kind === kind);
         return template
-          ? <EmailEditor key={kind} kind={kind} title={title} when={when} template={template} api={api} />
-          : <Notice key={kind} tone="warning">The {title.toLowerCase()} email has no saved wording yet. Apply migration 127.</Notice>;
+          ? <EmailEditor key={kind} kind={kind} title={title} name={name} when={when} template={template} api={api} />
+          : <Notice key={kind} tone="warning">The {name} email has no saved wording yet. Apply migration {migration}.</Notice>;
       })}
     </div>
   );

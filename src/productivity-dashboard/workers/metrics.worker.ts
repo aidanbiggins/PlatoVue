@@ -46,14 +46,13 @@ import {
 import { calculateQualityMetrics } from '../services/qualityMetrics';
 import { assessReqHealth } from '../services/reqHealthService';
 import { DEFAULT_HYGIENE_SETTINGS } from '../types/dataHygieneTypes';
-import { buildHMFactTables, hmInterviewDigestForCandidates, hmInterviewDigestOf } from '../services/hmFactTables';
-import { buildHMReqRollups, buildHMRollups, calculatePendingActions } from '../services/hmMetricsEngine';
-import { DEFAULT_HM_RULES } from '../config/hmRules';
+import { hmInterviewDigestForCandidates } from '../services/hmFactTables';
+import { buildHMReqRollups, buildHMRollups } from '../services/hmMetricsEngine';
+import { actionQueueInputs } from '../../shared/actionQueueFromRows';
 import { analyzeWorkload, DEFAULT_WORKLOAD_CONFIG } from '../services/lifecycleWorkloadService';
 import { observeScreenLoad, type ScreenSittings } from '../services/screenLoad';
 import { lengthMediansFromWire, lengthMediansToWire, type LengthMediansWire } from '../services/interviewLengthWire';
 import { measureHiringRunway } from '../services/hiringRunwayService';
-import { measurePace } from '../services/paceService';
 import { runwayTrackRecord } from '../services/runwayTrackRecord';
 import { commandCenterScopedRows, commandCenterScopeKey } from '../services/commandCenterScope';
 import {
@@ -77,7 +76,7 @@ import type { DashboardConfig } from '../types/config';
 import type { HMWorkloadMetrics } from '../types/workloadTypes';
 import type { InterviewStagesRecorded } from '../services/interviewCalendarService';
 import { interviewContextOf, type InterviewContext } from '../services/interviewContext';
-import { hmInterviewSourceOf, sittingRulesOf, type HMInterviewSource } from '../services/hmHeldInterviews';
+import type { HMInterviewSource } from '../services/hmHeldInterviews';
 import type { HMInterviewDigest } from '../types/hmTypes';
 import type { BookedLengthMedians } from '../services/interviewLength';
 import { getCandidateRecruiterId } from '../services/enrichment/selectors';
@@ -836,38 +835,38 @@ ctx.addEventListener('message', (event: MessageEvent<CalculateMessage | Recruite
     );
     console.timeEnd('[Metrics Worker] CC 9a: reqHealth');
 
-    // 9b: HM fact tables + rollups
-    // The HM interviews held, digested once from the run's classification
-    // (the org's rule beside it, so a run whose context failed still honours
-    // the scorecard-only switch and the timezone). 9b's tables read it, and
-    // it crosses to the main thread, cut to the candidates' current stages,
-    // so the Hiring Managers tab never classifies the store there
-    // (feedback_main_thread_budget). A failure leaves it out: 9b classifies
-    // for itself and the tab falls back to its own pass.
-    const hmRules = sittingRulesOf(config as DashboardConfig, interviewContext?.bookedKits ?? storeBookedKits);
-    let hmInterviewDigest: HMInterviewDigest | undefined;
+    // 9b, 9d and 9f": the action queue's inputs, one shared function the
+    // server runs too (src/shared/actionQueueFromRows.ts): the HM interviews
+    // held, digested once from the run's classification (the org's rule
+    // beside it, so a run whose context failed still honours the
+    // scorecard-only switch and the timezone), the HM fact tables, the
+    // pending HM actions and pace (who is waiting longer at a step than the
+    // organization's hires did). A digest or pace failure leaves that part
+    // out; the rest of the payload still goes.
+    console.time('[Metrics Worker] CC 9b: action queue inputs');
+    const actionInputs = actionQueueInputs(
+      { requisitions: requisitions as Requisition[], candidates: candidates as Candidate[], events: events as Event[], users, config: config as DashboardConfig },
+      runAsOf,
+      { classification: runClassification, bookedKits: interviewContext?.bookedKits ?? storeBookedKits }
+    );
+    console.timeEnd('[Metrics Worker] CC 9b: action queue inputs');
+    const ccFactTables = actionInputs.factTables;
+    // The digest crosses to the main thread, cut to the candidates' current
+    // stages, so the Hiring Managers tab never classifies the store there
+    // (feedback_main_thread_budget). Absent, the tab falls back to its own pass.
     let ccHmInterviews: HMInterviewDigest | undefined;
     // Until when the digest holds: the run's classification says; one worked
     // out here (no run context) is only known to hold at this run's clock.
     // JSON has no Infinity, so "never changes" crosses as null.
     const hmUntilMs = runClassification ? runClassification.until : runAsOf.getTime();
     const ccHmInterviewsUntil = Number.isFinite(hmUntilMs) ? hmUntilMs : null;
-    console.time('[Metrics Worker] CC 9b: HM interview digest');
-    try {
-      hmInterviewDigest = hmInterviewDigestOf(hmInterviewSourceOf(runClassification, events as Event[], candidates as Candidate[], runAsOf, hmRules));
-      ccHmInterviews = hmInterviewDigestForCandidates(hmInterviewDigest, candidates as Candidate[], (config as DashboardConfig).stageMapping);
-    } catch (err) {
-      console.error('[Metrics Worker] HM interview digest failed:', err);
+    if (actionInputs.hmInterviewDigest) {
+      try {
+        ccHmInterviews = hmInterviewDigestForCandidates(actionInputs.hmInterviewDigest, candidates as Candidate[], (config as DashboardConfig).stageMapping);
+      } catch (err) {
+        console.error('[Metrics Worker] HM interview digest failed:', err);
+      }
     }
-    console.timeEnd('[Metrics Worker] CC 9b: HM interview digest');
-    console.time('[Metrics Worker] CC 9b: factTables');
-    const ccFactTables = buildHMFactTables(
-      requisitions as Requisition[], candidates as Candidate[], events as Event[],
-      users, (config as DashboardConfig).stageMapping, runAsOf,
-      events as Event[], events as Event[],
-      { digest: hmInterviewDigest, classification: runClassification, rules: hmRules }
-    );
-    console.timeEnd('[Metrics Worker] CC 9b: factTables');
 
     console.time('[Metrics Worker] CC 9b: reqRollups');
     const ccHmReqRollups = buildHMReqRollups(ccFactTables, users);
@@ -886,11 +885,10 @@ ctx.addEventListener('message', (event: MessageEvent<CalculateMessage | Recruite
       ccHmMetricsMap[rollup.hmUserId] = { avgFeedbackHours, rejectionRate: null };
     }
 
-    // 9d: Pending actions (computed here to avoid sending 100K+ factTables objects
-    // across the Worker→main-thread boundary via structured clone)
-    console.time('[Metrics Worker] CC 9d: pendingActions');
-    const ccPendingActions = calculatePendingActions(ccFactTables, users, DEFAULT_HM_RULES);
-    console.timeEnd('[Metrics Worker] CC 9d: pendingActions');
+    // 9d: Pending actions, computed with the inputs above, here, to avoid
+    // sending 100K+ factTables objects across the Worker→main-thread boundary
+    // via structured clone.
+    const ccPendingActions = actionInputs.pendingActions;
 
     // 9e, 9f and 9g read the run's one clock and interview context (runAsOf,
     // interviewContext), worked out before Phase 4.
@@ -931,16 +929,8 @@ ctx.addEventListener('message', (event: MessageEvent<CalculateMessage | Recruite
       console.error('[Metrics Worker] runway track record failed:', err);
     }
 
-    // 9f": pace — who is waiting longer at a step than the organization's
-    // hires did. A failure leaves it out; the rest of the payload still goes.
-    let ccPace: CCWorkerData['pace'];
-    try {
-      console.time('[Metrics Worker] CC 9f: pace');
-      ccPace = measurePace({ requisitions: requisitions as Requisition[], candidates: candidates as Candidate[], events: events as Event[], config: config as DashboardConfig, now: runAsOf });
-      console.timeEnd('[Metrics Worker] CC 9f: pace');
-    } catch (err) {
-      console.error('[Metrics Worker] pace failed:', err);
-    }
+    // 9f": pace, measured with the action queue's inputs above.
+    const ccPace: CCWorkerData['pace'] = actionInputs.pace;
 
     // 9f': the runway for the Command Center's filtered view (a dimension or
     // recruiter filter narrows the reqs). Measured here from the run's own

@@ -28,11 +28,14 @@ import type { HelpContent } from '../../common/HelpDrawer';
 import { Badge, Input, Notice, Select, Toggle, ViewSwitch } from '../../common/controls';
 import { ViewButton, ViewSheet, ViewSheetSection, ViewStateLine } from '../common/ViewSheet';
 import { OnboardingEmailsAdminV2 } from './OnboardingEmailsAdminV2';
+import { FirstVisitFunnelV2 } from './FirstVisitFunnelV2';
 import { NO_VALUE, relativeComputed } from '../benchmarks/benchmarkFormat';
+import { FIRST_VISIT_FUNNEL_HELP } from '../../../help/pageHelp';
+import { helpText } from '../../../help/panelHelp';
 
 const ORGANIZATIONS_HELP: HelpContent = {
   whatYouSee:
-    'Every organization in PlatoVue, one row each: members and admins, whether Greenhouse is connected and when it last synced, how much data it holds, its data window and timezone, its benchmark and people-names settings, and its Claude connector activity. Onboarding emails holds the wording of the emails a new workspace\'s creator gets; Send me a test mails the saved wording to your own email only, and nothing is recorded as sent to a workspace.',
+    `Every organization in PlatoVue, one row each: members and admins, whether Greenhouse is connected and when it last synced, how much data it holds, its data window and timezone, its benchmark and people-names settings, and its Claude connector activity. First visit: ${helpText(FIRST_VISIT_FUNNEL_HELP)} Onboarding emails holds the wording of the emails a new workspace's creator gets, and of the one the admin who connects Greenhouse gets when the first sync is in; Send me a test mails the saved wording to your own email only, and nothing is recorded as sent to a workspace.`,
   howItWorks:
     'The server counts each organization and returns totals only. No requisition title, candidate row or person name is read or shown. Every view of this page is logged.',
   whatToLookFor: [
@@ -316,9 +319,10 @@ function OrganizationsList({ isSuperAdmin, switcher }: { isSuperAdmin: boolean; 
   );
 }
 
-type View = 'organizations' | 'emails';
+type View = 'organizations' | 'first-visit' | 'emails';
 const VIEW_OPTIONS: { value: View; label: string }[] = [
   { value: 'organizations', label: 'Organizations' },
+  { value: 'first-visit', label: 'First visit' },
   { value: 'emails', label: 'Onboarding emails' },
 ];
 
@@ -326,9 +330,21 @@ export function OrganizationsInternalV2() {
   const { userRole } = useAuth();
   const isSuperAdmin = userRole === 'super_admin';
   const [view, setView] = useState<View>('organizations');
-  // One visible switch under the question, on a phone too (two short names
-  // fill the row at 360px); from 768px it is the same Segmented as before.
-  const switcher = <ViewSwitch ariaLabel="Organizations page view" label="View" phoneAs="segmented" options={VIEW_OPTIONS} value={view} onChange={setView} />;
+  // One visible switch under the question, on a phone too; three names do
+  // not fit one row at 360px, so a phone picks them from a list. From 768px
+  // it is the same Segmented as before.
+  const switcher = <ViewSwitch ariaLabel="Organizations page view" label="View" options={VIEW_OPTIONS} value={view} onChange={setView} />;
+  if (isSuperAdmin && view === 'first-visit') {
+    // Loaded only while this view is open, so the list's loads write no extra audit row.
+    return (
+      <div className="space-y-4">
+        <SubViewHeader title="Organizations" navId="tab:organizations" helpContent={ORGANIZATIONS_HELP} />
+        {switcher}
+        <Notice tone="neutral" role="none" compact>Every view of this page is logged.</Notice>
+        <FirstVisitFunnelV2 />
+      </div>
+    );
+  }
   if (isSuperAdmin && view === 'emails') {
     return (
       <div className="space-y-4">

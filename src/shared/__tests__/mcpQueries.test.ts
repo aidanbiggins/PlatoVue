@@ -1,7 +1,7 @@
 import '../../weekStart';
 import { PARITY_CUTOFF, openReqParityFixture } from '../../productivity-dashboard/services/__tests__/fixtures/openReqParityFixture';
 import { buildPipelineReviewWeeks } from '../../productivity-dashboard/services/pipelineReviewService';
-import { filteredPack, funnelWeekly, reqTable, scopeRows, withTimezone, NO_DEPARTMENT, type ScopeLike } from '../mcpQueries';
+import { filteredPack, funnelWeekly, funnelWindow, reqTable, scopeRows, withTimezone, NO_DEPARTMENT, type ScopeLike } from '../mcpQueries';
 import { startOfWeek } from 'date-fns';
 import { BOUNDARY_AT, FIXTURE_NOW, HM_BASTIAN, HM_ODILE, REC_ONE, REQ_ENG_CLOSED, REQ_ENG_OPEN, REQ_SALES_OPEN, mcpQueriesFixture } from './mcpQueriesFixture';
 import { EventType } from '../../productivity-dashboard/types/entities';
@@ -49,6 +49,23 @@ describe('funnelWeekly (hand-counted)', () => {
     const w = byWeek(result.weeks);
     expect(w['2026-10-05']).toMatchObject({ week_end: '2026-10-11', partial: false, recruiter_screens: 3, hm_screens: 1, onsites: 1 + boundaryIn('2026-10-05'), offers_extended: 3, offers_accepted: 0, starts: 0 });
     expect(w['2026-10-12']).toMatchObject({ week_end: '2026-10-18', partial: true, recruiter_screens: 1, hm_screens: 1, onsites: boundaryIn('2026-10-12'), offers_extended: 0, offers_accepted: 1, starts: 1 });
+  });
+
+  it('with a date range, counts the Monday weeks that cover it, back from its end, never past now', () => {
+    const twoWeeks = byWeek(funnelWeekly(mcpQueriesFixture(), scope(), { weeks: 2, now: FIXTURE_NOW }).weeks);
+    // A Wednesday-to-Thursday range inside one week snaps to that whole week.
+    const midWeek = { startDate: new Date(2026, 9, 7, 0, 0, 0), endDate: new Date(2026, 9, 8, 23, 59, 59, 999) };
+    const one = funnelWeekly(mcpQueriesFixture(), scope(), { weeks: 6, range: midWeek, now: FIXTURE_NOW });
+    expect(one.window).toEqual({ start: '2026-10-05', end: '2026-10-11', weeks: 1 });
+    expect(one.weeks).toEqual([twoWeeks['2026-10-05']]);
+    // An end after the data date stops at now; `weeks` is ignored.
+    const open = funnelWeekly(mcpQueriesFixture(), scope(), { weeks: 6, range: { startDate: new Date(2026, 9, 6, 0, 0, 0), endDate: new Date(2026, 11, 31, 23, 59, 59) }, now: FIXTURE_NOW });
+    expect(open.window).toEqual({ start: '2026-10-05', end: '2026-10-14', weeks: 2 });
+    expect(open.weeks).toEqual(Object.values(twoWeeks));
+    // A range that starts after now has no weeks.
+    const future = funnelWindow({ range: { startDate: new Date(2026, 10, 2, 0, 0, 0), endDate: new Date(2026, 10, 9, 0, 0, 0) }, now: FIXTURE_NOW });
+    expect(future.weeks).toBe(0);
+    expect(funnelWeekly(mcpQueriesFixture(), scope(), { range: { startDate: new Date(2026, 10, 2, 0, 0, 0), endDate: new Date(2026, 10, 9, 0, 0, 0) }, now: FIXTURE_NOW }).weeks).toEqual([]);
   });
 
   it('withTimezone restores the process timezone after the call, even when the call throws', () => {

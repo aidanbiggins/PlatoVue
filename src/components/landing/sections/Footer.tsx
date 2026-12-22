@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme, type Theme } from '../../../contexts/ThemeContext';
+import { SOURCE_URL } from '../landingLabels';
 import { LogoHero } from '../../LogoHero';
 import { SEGMENTED_OPTION, SEGMENTED_OPTION_IDLE, SEGMENTED_OPTION_SELECTED, SEGMENTED_TRACK } from '../landingUi';
 
@@ -19,6 +20,7 @@ export function Footer() {
             <ul className="m-0 flex list-none flex-wrap gap-x-5 p-0">
               <li><Link to="/about" className="lp-link min-w-[44px] justify-center text-sm">About</Link></li>
               <li><Link to="/privacy" className="lp-link min-w-[44px] justify-center text-sm">Privacy</Link></li>
+              <li><a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="lp-link min-w-[44px] justify-center text-sm">GitHub</a></li>
             </ul>
           </nav>
         </div>
@@ -32,7 +34,7 @@ export function Footer() {
           ))}
         </div>
       </div>
-      <p className="lp-container lp-caption mt-8">Greenhouse is a trademark of its owner. PlatoVue is independent and connects through the Greenhouse Harvest API.</p>
+      <p className="lp-container lp-caption mt-8">PlatoVue is open source under the MIT license. It comes with no support and no guarantees. Use it at your own risk. Greenhouse is a trademark of its owner. PlatoVue is independent and connects through the Greenhouse Harvest API.</p>
     </footer>
   );
 }

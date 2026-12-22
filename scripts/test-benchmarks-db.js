@@ -13,7 +13,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 
 const root = path.join(__dirname, '..');
-const database = `proddash_benchmarks_${process.pid}_${Date.now()}`;
+const database = `platovue_benchmarks_${process.pid}_${Date.now()}`;
 const connection = ['--host=/tmp', '--port=5432', `--username=${os.userInfo().username}`];
 const env = { ...process.env, PGHOST: '/tmp', PGPORT: '5432' };
 for (const key of ['PGSERVICE', 'PGSERVICEFILE', 'PGHOSTADDR', 'PGDATABASE', 'PGOPTIONS']) delete env[key];

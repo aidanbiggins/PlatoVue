@@ -2,7 +2,7 @@
  * The Settings map, shared by the Settings page (the rail beside the content,
  * a picker below lg), the phone's Settings strip in the shell, and anything
  * that deep-links into it. Members use the tool but do not configure
- * it: everything except the personal privacy views and your own connected apps is admin-only.
+ * it: everything except the personal privacy views, your own connected apps and your weekly email is admin-only.
  *
  * Groups read by job (regrouped 2026-10-16): the connections that bring data
  * in, how the numbers are counted, the workspace itself, privacy, and the
@@ -10,7 +10,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import {
-  BarChart3, Building2, Cable, CalendarRange, Columns3, EyeOff, Layers, ListChecks, ListTree, Network, Plug, Ruler, Send, Shield, Sparkles, Timer, Upload, Video,
+  BarChart3, Building2, Cable, CalendarRange, Columns3, EyeOff, Layers, ListChecks, ListTree, Mail, Network, Plug, Ruler, Send, Shield, Sparkles, Timer, Upload, Video,
 } from 'lucide-react';
 import type { MobileSubTab } from './MobileNavV2';
 import { pageQuestion } from './pageMeta';
@@ -18,11 +18,11 @@ import { pageQuestion } from './pageMeta';
 export type SettingsSubView =
   | 'org-structure' | 'sla-settings' | 'pipeline-benchmarks' | 'ai-settings' | 'org-settings' | 'data-import' | 'privacy'
   | 'stage-mapping' | 'status-mapping' | 'column-mapping' | 'data-masking' | 'pilot-analytics' | 'greenhouse-integration' | 'juicebox-integration' | 'interview-recordings-integration' | 'connected-apps'
-  | 'counting-rules' | 'interview-steps';
+  | 'counting-rules' | 'interview-steps' | 'weekly-email';
 
 export type SettingsGroupId = 'connections' | 'how-we-count' | 'workspace' | 'privacy' | 'file-import';
 
-export const MEMBER_SETTINGS_IDS: ReadonlySet<string> = new Set<SettingsSubView>(['data-masking', 'privacy', 'connected-apps']);
+export const MEMBER_SETTINGS_IDS: ReadonlySet<string> = new Set<SettingsSubView>(['data-masking', 'privacy', 'connected-apps', 'weekly-email']);
 
 /** What a member reads where an admin gets a Set up org structure button (Leader View, Funnel report). */
 export const ORG_STRUCTURE_ADMIN_NOTE = 'An organization admin publishes the org structure in Settings › Org structure.';
@@ -78,6 +78,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { id: 'org-settings', label: 'Organization and access', title: 'Organization and access', description: 'The workspace name, members, invitations, candidate name access, what AI connections see, and the danger zone.', icon: Building2 },
       { id: 'org-structure', label: 'Org structure', title: 'Org structure', description: 'Upload who reports to whom, for Leader View and team views.', icon: Network },
       { id: 'pilot-analytics', label: 'Usage analytics', title: 'Usage analytics', description: 'Who signs in, which pages they use, and what they changed.', icon: BarChart3 },
+      { id: 'weekly-email', label: 'Weekly email', title: 'Weekly email', description: 'Turn your Monday email on or off: the roles that need you, your actions and what changed last week.', icon: Mail },
     ],
   },
   {

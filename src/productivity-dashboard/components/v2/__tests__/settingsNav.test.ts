@@ -33,14 +33,14 @@ describe('the phone Settings strip', () => {
     const tabs = settingsSubTabs(true);
     const rail = settingsGroupsFor(true).flatMap(group => group.items.map(item => ({ id: item.id, label: item.label, group: group.label })));
     expect(tabs.map(({ id, label, group }) => ({ id, label, group }))).toEqual(rail);
-    expect(tabs).toHaveLength(18);
+    expect(tabs).toHaveLength(19);
     expect(tabs.map(tab => tab.group).filter((group, index, all) => all.indexOf(group) === index))
       .toEqual(['Connections', 'How we count', 'Workspace', 'Privacy', 'File import (CSV)']);
     for (const tab of tabs) expect(tab.description).toBe(pageQuestion(`settings:${tab.id}`));
   });
 
   it("gives a member only their own pages", () => {
-    expect(settingsSubTabs(false).map(tab => tab.id)).toEqual(['connected-apps', 'data-masking', 'privacy']);
+    expect(settingsSubTabs(false).map(tab => tab.id)).toEqual(['connected-apps', 'weekly-email', 'data-masking', 'privacy']);
     for (const tab of settingsSubTabs(false)) expect(MEMBER_SETTINGS_IDS.has(tab.id)).toBe(true);
   });
 

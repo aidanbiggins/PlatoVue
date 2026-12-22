@@ -60,11 +60,19 @@ const ALWAYS_ON = [
  *
  * "What's on fire right now?" names nothing, and the whole workspace pack is
  * ~14k tokens — a quick take does not need every requisition, source and
- * recruiter to answer it. These three are what an unplaceable question is
- * almost always about: what is at risk, what to do, and the headline numbers
- * explained. Page packs are small, so page scope keeps sending everything.
+ * recruiter to answer it. These are what an unplaceable question is almost
+ * always about: what is at risk, what to do, the headline numbers explained,
+ * and the open roles needing attention (the phone's Today list). Page packs
+ * are small, so page scope keeps sending everything.
  */
-export const WORKSPACE_QUESTION_FALLBACK = ['risks', 'actions', 'explain'];
+export const WORKSPACE_QUESTION_FALLBACK = ['risks', 'actions', 'explain', 'attention_roles'];
+
+/**
+ * Sections that never stand alone: a question that reaches only these
+ * ("What needs attention this week?" names `attention_roles`) still gets the
+ * fallback beside them, as it did before the section existed.
+ */
+const FALLBACK_COMPANIONS = new Set(['attention_roles']);
 
 /** Words that carry no signal about which section a question is about. */
 const STOP_WORDS = new Set([
@@ -300,7 +308,8 @@ export function chooseSections(
 
   // Nothing matched: the question is not about a section we can name. Keep the
   // caller's fallback where there is one, and everything where there is not.
-  if (matched.length === 0) {
+  // A question that only reached a companion section is read the same way.
+  if (matched.length === 0 || (noMatchFallback?.length && matched.every(k => FALLBACK_COMPANIONS.has(k)))) {
     if (!noMatchFallback?.length) return keys;
     return keys.filter(k => alwaysOn.includes(k) || noMatchFallback.includes(k));
   }

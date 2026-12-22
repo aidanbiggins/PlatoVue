@@ -82,6 +82,7 @@ const EXTRA_WORDS: Record<string, string> = {
   'settings:org-settings': 'members invites invitations team access name',
   'settings:ai-settings': 'openai anthropic key byok model',
   'settings:connected-apps': 'claude mcp',
+  'settings:weekly-email': 'monday digest unsubscribe notifications',
   'settings:data-masking': 'names hide anonymize pii',
 };
 

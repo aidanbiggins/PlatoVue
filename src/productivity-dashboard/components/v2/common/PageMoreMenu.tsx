@@ -17,6 +17,7 @@ import { IconButton } from '../../common/overlay/IconButton';
 import { useMemberAccess } from '../../../hooks/dashboardContextObject';
 import { canOpenPage } from '../../../services/memberAccessService';
 import { relatedPageName, relatedPagePath } from './RelatedPages';
+import { markNavVia } from '../../../services/tabViewPayload';
 
 export interface PageMoreItem {
   /** Stable key; the label when omitted. */
@@ -48,7 +49,7 @@ function RelatedItems({ ids }: { ids: readonly string[] }) {
   return (
     <>
       <DropdownMenuLabel>Related pages</DropdownMenuLabel>
-      {ids.map(id => <DropdownMenuItem key={id} className="min-h-11" onSelect={() => navigate(relatedPagePath(id))}>{relatedPageName(id)}</DropdownMenuItem>)}
+      {ids.map(id => <DropdownMenuItem key={id} className="min-h-11" onSelect={() => { markNavVia('related', relatedPagePath(id)); navigate(relatedPagePath(id)); }}>{relatedPageName(id)}</DropdownMenuItem>)}
     </>
   );
 }

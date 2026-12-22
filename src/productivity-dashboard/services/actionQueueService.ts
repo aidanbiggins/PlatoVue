@@ -8,6 +8,7 @@ import {
   ActionStatus,
   ActionType,
   ActionStateStore,
+  PersistedActionState,
   PRIORITY_ORDER,
   generateActionId,
 } from '../types/actionTypes';
@@ -16,6 +17,7 @@ import { Explanation, ExplainProviderId } from '../types/explainTypes';
 import { Requisition, User, UserRole } from '../types/entities';
 import { makeActionableRecruiterFilter } from './enrichment/selectors';
 import { DEFAULT_HYGIENE_SETTINGS } from '../types/dataHygieneTypes';
+import { getActionStateScope, paceBaseActionId, recordActionState, scopedActionStateStore } from './actionStateCache';
 
 // ===== CONSTANTS =====
 
@@ -121,9 +123,10 @@ export function dueInDaysForPriority(priority: string): number {
 
 export function generateActionsFromHMQueue(
   hmActions: HMPendingAction[],
-  requisitions: Requisition[]
+  requisitions: Requisition[],
+  /** The queue's clock (a server pack's `as_of`); the browser reads the wall clock. */
+  now: Date = new Date()
 ): ActionItem[] {
-  const now = new Date();
 
   return hmActions.map(hma => {
     const action_type = mapHMActionType(hma.actionType);
@@ -199,10 +202,11 @@ export function generateActionsFromHMQueue(
 export function generateActionsFromExplain(
   explanations: Map<ExplainProviderId, Explanation>,
   requisitions: Requisition[],
-  users: User[]
+  users: User[],
+  /** The queue's clock (a server pack's `as_of`); the browser reads the wall clock. */
+  now: Date = new Date()
 ): ActionItem[] {
   const actions: ActionItem[] = [];
-  const now = new Date();
 
   // Build user lookup. Departed and placeholder ids ("rec-unassigned") are
   // not people anyone can hand an action to, so they must not make the
@@ -371,9 +375,48 @@ function getStorageKey(datasetId: string): string {
 }
 
 /**
- * Load persisted action states from localStorage
+ * Load persisted action states: the member's account states when a workspace
+ * is signed in (actionStateCache), else this dataset's localStorage store.
  */
 export function loadActionStates(datasetId: string): ActionStateStore | null {
+  const scope = getActionStateScope();
+  if (scope) return scopedActionStateStore(scope, datasetId, () => loadAllDatasetActionStates());
+  return loadDatasetActionStates(datasetId);
+}
+
+/**
+ * Every per-dataset store this browser still holds, newest state per action.
+ * The dataset id changes with each sync and deploy, so a member's latest
+ * marks are often under an earlier one; these are what the one-time upload
+ * to the account sends. Sign-out purges them all (legacyStoragePurge).
+ */
+export function loadAllDatasetActionStates(): Record<string, PersistedActionState> {
+  const merged: Record<string, PersistedActionState> = {};
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(STORAGE_KEY_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) {
+      const store = loadDatasetActionStates(key.slice(STORAGE_KEY_PREFIX.length));
+      for (const [id, state] of Object.entries(store?.actions ?? {})) {
+        if (!state || typeof state.updated_at !== 'string') continue;
+        const held = merged[id];
+        if (!held || state.updated_at > held.updated_at) merged[id] = { action_id: id, status: state.status, updated_at: state.updated_at };
+      }
+    }
+  } catch {
+    // Storage blocked: nothing held here.
+  }
+  return merged;
+}
+
+/**
+ * This dataset's own localStorage store (`platovue_action_states_<datasetId>`):
+ * where states lived before they were saved to the account.
+ */
+export function loadDatasetActionStates(datasetId: string): ActionStateStore | null {
   try {
     const key = getStorageKey(datasetId);
     const data = localStorage.getItem(key);
@@ -386,16 +429,22 @@ export function loadActionStates(datasetId: string): ActionStateStore | null {
 }
 
 /**
- * Save action state to localStorage
+ * Save an action state: to the member's account (cached here at once) when a
+ * workspace is signed in, else to this dataset's localStorage store.
  */
 export function saveActionState(
   datasetId: string,
   actionId: string,
   status: ActionStatus
 ): void {
+  const scope = getActionStateScope();
+  if (scope) {
+    recordActionState(scope, actionId, status);
+    return;
+  }
   try {
     const key = getStorageKey(datasetId);
-    const existing = loadActionStates(datasetId) || {
+    const existing = loadDatasetActionStates(datasetId) || {
       dataset_id: datasetId,
       actions: {},
       last_updated: new Date().toISOString(),
@@ -415,17 +464,33 @@ export function saveActionState(
 }
 
 /**
- * Apply persisted states to actions
+ * Mark done, Mark selected done and Undo: the action's state, and for a pace
+ * action its base key too (paceBaseActionId), so a later week can match it.
+ */
+export function saveActionStateFor(
+  datasetId: string,
+  action: Pick<ActionItem, 'action_id' | 'action_type'>,
+  status: ActionStatus
+): void {
+  saveActionState(datasetId, action.action_id, status);
+  const base = paceBaseActionId(action);
+  if (base) saveActionState(datasetId, base, status);
+}
+
+/**
+ * Apply persisted states to actions. `states` is the merged map to apply;
+ * left out, it is the one loadActionStates reads. Matches the exact id only.
  */
 export function applyPersistedStates(
   actions: ActionItem[],
-  datasetId: string
+  datasetId: string,
+  states?: Record<string, PersistedActionState>
 ): ActionItem[] {
-  const store = loadActionStates(datasetId);
-  if (!store) return actions;
+  const map = states ?? loadActionStates(datasetId)?.actions;
+  if (!map) return actions;
 
   return actions.map(action => {
-    const persisted = store.actions[action.action_id];
+    const persisted = map[action.action_id];
     if (persisted) {
       return { ...action, status: persisted.status };
     }
@@ -549,17 +614,24 @@ export interface ActionGenerationContext {
   includeManualActions?: boolean;  // Whether to include manually created actions
   /** People waiting past pace, one action per req and step (paceService.paceActions). */
   paceActions?: ActionItem[];
+  /**
+   * Server mode (src/shared/actionQueueFromRows.ts): the done states, by
+   * action id, passed in. Given, browser storage is never read for states.
+   */
+  states?: Readonly<Record<string, ActionStatus>>;
+  /** The queue's clock for due dates (server mode: the pack's `as_of`). Absent, the wall clock. */
+  now?: Date;
 }
 
 /**
  * Generate unified action queue from all sources
  */
 export function generateUnifiedActionQueue(context: ActionGenerationContext): ActionItem[] {
-  const { hmActions, explanations, requisitions, users, datasetId, includeManualActions = true, paceActions = [] } = context;
+  const { hmActions, explanations, requisitions, users, datasetId, includeManualActions = true, paceActions = [], states, now } = context;
 
   // Generate from both sources
-  const hmGeneratedActions = generateActionsFromHMQueue(hmActions, requisitions);
-  const explainGeneratedActions = generateActionsFromExplain(explanations, requisitions, users);
+  const hmGeneratedActions = generateActionsFromHMQueue(hmActions, requisitions, now);
+  const explainGeneratedActions = generateActionsFromExplain(explanations, requisitions, users, now);
 
   // Load manually created actions
   const manualActions = includeManualActions ? loadManualActions(datasetId) : [];
@@ -568,8 +640,10 @@ export function generateUnifiedActionQueue(context: ActionGenerationContext): Ac
   const allActions = [...hmGeneratedActions, ...explainGeneratedActions, ...paceActions, ...manualActions];
   const dedupedActions = deduplicateActions(allActions);
 
-  // Apply persisted states
-  const withStates = applyPersistedStates(dedupedActions, datasetId);
+  // Apply persisted states: the ones passed in (server mode), else the browser's.
+  const withStates = states
+    ? dedupedActions.map(action => (states[action.action_id] ? { ...action, status: states[action.action_id] } : action))
+    : applyPersistedStates(dedupedActions, datasetId);
 
   // Sort by priority then due date
   const sortedActions = sortActions(withStates);

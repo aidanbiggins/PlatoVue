@@ -69,7 +69,7 @@ export function CandidateTimelinePanel({ timeline, current = null }: { timeline:
   }, [rows, sort]);
 
   const columns: DataTableColumn<Row>[] = [
-    { key: 'stage', header: 'Stage', sortable: true, width: '30%', render: ({ step }) => <span className="text-sm font-medium text-foreground">{stageWord(step.stage)}</span> },
+    { key: 'stage', header: 'Stage', sortable: true, width: '30%', render: ({ step }) => <span className="text-sm font-medium text-foreground">{stageWord(step.stage)}{step.undone && <span className="block text-xs font-normal text-muted-foreground">Moved back, no offer sent</span>}</span> },
     {
       key: 'at', header: 'Entered', sortable: true, width: '40%',
       render: ({ step }) => (step.at

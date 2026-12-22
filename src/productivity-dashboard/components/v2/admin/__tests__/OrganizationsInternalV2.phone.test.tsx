@@ -1,7 +1,7 @@
 /**
- * The Organizations page on a phone: the Organizations | Onboarding emails
- * switch between whole views stays one visible switch under the question
- * (never a ⋯ item), and "Every view of this page is logged" is said once,
+ * The Organizations page on a phone: the Organizations | First visit |
+ * Onboarding emails switch between whole views stays one visible picker under
+ * the question (never a ⋯ item), and "Every view of this page is logged" is said once,
  * under the list. The one control row is the search and View; Show deleted
  * and the sort are in the View sheet, and one line under the search says how
  * the list is set (the counts the header used to say).
@@ -52,9 +52,13 @@ describe('Organizations on a phone', () => {
   test('the view switch sits under the question; the audit line is said once, under the list', async () => {
     const { container } = render(<OrganizationsInternalV2 />);
     await screen.findByText('Contoso Ltd');
-    const views = screen.getByRole('group', { name: 'Organizations page view' });
-    expect(within(views).getByRole('button', { name: 'Organizations' })).toBeTruthy();
-    expect(within(views).getByRole('button', { name: 'Onboarding emails' })).toBeTruthy();
+    // Three views do not fit one row at 360px, so a phone picks them from a list.
+    fireEvent.click(screen.getByRole('combobox', { name: 'View' }));
+    expect(await screen.findByRole('option', { name: 'Organizations' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'First visit' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Onboarding emails' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: 'Organizations' }));
+    await waitFor(() => expect(screen.queryByRole('option')).toBeNull());
     // Not also a ⋯ item.
     expect(screen.queryByRole('button', { name: 'More for this page' })).toBeNull();
     const audit = screen.getAllByText('Every view of this page is logged.');
@@ -66,12 +70,14 @@ describe('Organizations on a phone', () => {
   test('Onboarding emails is the other view: the switch swaps the page for the editor, and back', async () => {
     render(<OrganizationsInternalV2 />);
     await screen.findByText('Contoso Ltd');
-    fireEvent.click(screen.getByRole('button', { name: 'Onboarding emails' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'View' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Onboarding emails' }));
     await waitFor(() => expect(mockTemplates).toHaveBeenCalled());
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByText('Contoso Ltd')).toBeNull();
-    // The switch stays in the same place, so the way back is one tap.
-    fireEvent.click(screen.getByRole('button', { name: 'Organizations' }));
+    // The switch stays in the same place, so the way back is one pick.
+    fireEvent.click(screen.getByRole('combobox', { name: 'View' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Organizations' }));
     expect(await screen.findByText('Contoso Ltd')).toBeTruthy();
   });
 });

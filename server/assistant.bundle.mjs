@@ -86,20 +86,20 @@ var require_alea = __commonJS({
         return prng;
       }
       function Mash() {
-        var n = 4022871197;
+        var n2 = 4022871197;
         var mash = function(data) {
           data = String(data);
           for (var i = 0; i < data.length; i++) {
-            n += data.charCodeAt(i);
-            var h = 0.02519603282416938 * n;
-            n = h >>> 0;
-            h -= n;
-            h *= n;
-            n = h >>> 0;
-            h -= n;
-            n += h * 4294967296;
+            n2 += data.charCodeAt(i);
+            var h = 0.02519603282416938 * n2;
+            n2 = h >>> 0;
+            h -= n2;
+            h *= n2;
+            n2 = h >>> 0;
+            h -= n2;
+            n2 += h * 4294967296;
           }
-          return (n >>> 0) * 23283064365386963e-26;
+          return (n2 >>> 0) * 23283064365386963e-26;
         };
         return mash;
       }
@@ -568,18 +568,18 @@ var require_seedrandom = __commonJS({
         ), key);
         var arc4 = new ARC4(key);
         var prng = function() {
-          var n = arc4.g(chunks2), d = startdenom, x = 0;
-          while (n < significance) {
-            n = (n + x) * width;
+          var n2 = arc4.g(chunks2), d = startdenom, x = 0;
+          while (n2 < significance) {
+            n2 = (n2 + x) * width;
             d *= width;
             x = arc4.g(1);
           }
-          while (n >= overflow) {
-            n /= 2;
+          while (n2 >= overflow) {
+            n2 /= 2;
             d /= 2;
             x >>>= 1;
           }
-          return (n + x) / d;
+          return (n2 + x) / d;
         };
         prng.int32 = function() {
           return arc4.g(4) | 0;
@@ -761,6 +761,29 @@ function addDays(date, amount, options) {
   return _date;
 }
 
+// ../../ProdDash/node_modules/date-fns/addMonths.js
+function addMonths(date, amount, options) {
+  const _date = toDate(date, options?.in);
+  if (isNaN(amount)) return constructFrom(options?.in || date, NaN);
+  if (!amount) {
+    return _date;
+  }
+  const dayOfMonth = _date.getDate();
+  const endOfDesiredMonth = constructFrom(options?.in || date, _date.getTime());
+  endOfDesiredMonth.setMonth(_date.getMonth() + amount + 1, 0);
+  const daysInMonth2 = endOfDesiredMonth.getDate();
+  if (dayOfMonth >= daysInMonth2) {
+    return endOfDesiredMonth;
+  } else {
+    _date.setFullYear(
+      endOfDesiredMonth.getFullYear(),
+      endOfDesiredMonth.getMonth(),
+      dayOfMonth
+    );
+    return _date;
+  }
+}
+
 // ../../ProdDash/node_modules/date-fns/_lib/defaultOptions.js
 var defaultOptions = {};
 function getDefaultOptions() {
@@ -937,6 +960,14 @@ function eachWeekOfInterval(interval, options) {
     currentDate.setHours(15);
   }
   return reversed ? dates.reverse() : dates;
+}
+
+// ../../ProdDash/node_modules/date-fns/startOfMonth.js
+function startOfMonth(date, options) {
+  const _date = toDate(date, options?.in);
+  _date.setDate(1);
+  _date.setHours(0, 0, 0, 0);
+  return _date;
 }
 
 // ../../ProdDash/node_modules/date-fns/startOfYear.js
@@ -2602,6 +2633,11 @@ function setDefaultOptions2(options) {
   setDefaultOptions(result);
 }
 
+// ../../ProdDash/node_modules/date-fns/subMonths.js
+function subMonths(date, amount, options) {
+  return addMonths(date, -amount, options);
+}
+
 // ../../ProdDash/node_modules/date-fns/subWeeks.js
 function subWeeks(date, amount, options) {
   return addWeeks(date, -amount, options);
@@ -2673,18 +2709,18 @@ var HeadcountType = /* @__PURE__ */ ((HeadcountType2) => {
   HeadcountType2["Contractor"] = "Contractor";
   return HeadcountType2;
 })(HeadcountType || {});
-var CanonicalStage = /* @__PURE__ */ ((CanonicalStage3) => {
-  CanonicalStage3["LEAD"] = "LEAD";
-  CanonicalStage3["APPLIED"] = "APPLIED";
-  CanonicalStage3["SCREEN"] = "SCREEN";
-  CanonicalStage3["HM_SCREEN"] = "HM_SCREEN";
-  CanonicalStage3["ONSITE"] = "ONSITE";
-  CanonicalStage3["FINAL"] = "FINAL";
-  CanonicalStage3["OFFER"] = "OFFER";
-  CanonicalStage3["HIRED"] = "HIRED";
-  CanonicalStage3["REJECTED"] = "REJECTED";
-  CanonicalStage3["WITHDREW"] = "WITHDREW";
-  return CanonicalStage3;
+var CanonicalStage = /* @__PURE__ */ ((CanonicalStage4) => {
+  CanonicalStage4["LEAD"] = "LEAD";
+  CanonicalStage4["APPLIED"] = "APPLIED";
+  CanonicalStage4["SCREEN"] = "SCREEN";
+  CanonicalStage4["HM_SCREEN"] = "HM_SCREEN";
+  CanonicalStage4["ONSITE"] = "ONSITE";
+  CanonicalStage4["FINAL"] = "FINAL";
+  CanonicalStage4["OFFER"] = "OFFER";
+  CanonicalStage4["HIRED"] = "HIRED";
+  CanonicalStage4["REJECTED"] = "REJECTED";
+  CanonicalStage4["WITHDREW"] = "WITHDREW";
+  return CanonicalStage4;
 })(CanonicalStage || {});
 
 // src/productivity-dashboard/types/metrics.ts
@@ -2785,6 +2821,23 @@ var DEFAULT_HYGIENE_SETTINGS = {
   atRiskDaysOpen: 120,
   atRiskMinCandidates: 5
 };
+
+// src/productivity-dashboard/types/actionTypes.ts
+var PRIORITY_ORDER = {
+  "P0": 0,
+  "P1": 1,
+  "P2": 2
+};
+function generateActionId(owner_type, owner_id, req_id, action_type) {
+  const key = `${owner_type}:${owner_id}:${req_id}:${action_type}`;
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    const char = key.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash = hash & hash;
+  }
+  return `action_${Math.abs(hash).toString(36)}`;
+}
 
 // src/productivity-dashboard/types/snapshotTypes.ts
 var SNAPSHOT_STAGE_ORDER = [
@@ -2974,6 +3027,9 @@ function withTimezone(tz, fn) {
     if (previous === void 0) delete process.env.TZ;
     else process.env.TZ = previous;
   }
+}
+function orgTimezone(config) {
+  return typeof config?.timezone === "string" && config.timezone ? config.timezone : "UTC";
 }
 
 // src/productivity-dashboard/services/enrichment/stageEntry.ts
@@ -4142,7 +4198,7 @@ function weeksSpanLabel(weekStarts) {
 function listOf(items) {
   return items.length <= 1 ? items[0] ?? "" : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
-var plural = (n, one, many) => n === 1 ? one : many;
+var plural = (n2, one, many) => n2 === 1 ? one : many;
 function outreachRowId(row) {
   return `${row.week_start}|${row.recruiter_key}|${row.enrolled_by}`;
 }
@@ -4545,10 +4601,10 @@ var outreachCopy = {
     }
   },
   coverage(summary) {
-    const { notSyncedWeeks: n, notSyncedBeforeHistory: before, firstWeek, truncatedWeeks: capped } = summary.coverage;
+    const { notSyncedWeeks: n2, notSyncedBeforeHistory: before, firstWeek, truncatedWeeks: capped } = summary.coverage;
     const lines = [];
-    if (n > 0) {
-      lines.push(firstWeek && before === n ? `Juicebox history starts the week of ${weekLabel(firstWeek)}; ${n} earlier ${plural(n, "week in this range is", "weeks in this range are")} not synced, not zero.` : `${n} ${plural(n, "week in this range is", "weeks in this range are")} not synced, not zero.`);
+    if (n2 > 0) {
+      lines.push(firstWeek && before === n2 ? `Juicebox history starts the week of ${weekLabel(firstWeek)}; ${n2} earlier ${plural(n2, "week in this range is", "weeks in this range are")} not synced, not zero.` : `${n2} ${plural(n2, "week in this range is", "weeks in this range are")} not synced, not zero.`);
     }
     if (capped > 0) lines.push(`${capped} of these weeks passed Juicebox's 100-row limit and may be incomplete.`);
     return lines;
@@ -4582,10 +4638,10 @@ var outreachCopy = {
   comparison(summary) {
     const gap = summary.comparisonGap;
     if (!gap || !summary.totals) return null;
-    const n = summary.weeks.length;
+    const n2 = summary.weeks.length;
     const week = `the week of ${weekLabel(gap.weekStart)}`;
     const why = gap.reason === "truncated" ? `${week} passed Juicebox's 100-row limit, so its count is only a floor` : gap.reason === "not_final" ? `${week} was read only while it ran` : `${week} is not synced`;
-    return `Not compared with the ${n} ${plural(n, "week", "weeks")} before: ${why}.`;
+    return `Not compared with the ${n2} ${plural(n2, "week", "weeks")} before: ${why}.`;
   },
   /** "weeks of Aug 31 – Sep 21 (UTC)" for the window's complete weeks. */
   period(summary) {
@@ -4921,8 +4977,12 @@ function reqMatchesFilters(req, filters) {
 
 // src/productivity-dashboard/services/reqDisplay.ts
 function reqDisplayId(req) {
-  const n = req.req_number?.trim();
-  return n && n.length > 0 ? n : req.req_id;
+  const n2 = req.req_number?.trim();
+  return n2 && n2.length > 0 ? n2 : req.req_id;
+}
+function ownReqNumber(req) {
+  const n2 = req.req_number?.trim();
+  return n2 ? n2 : null;
 }
 
 // src/productivity-dashboard/services/offerAnalysisService.ts
@@ -6277,8 +6337,8 @@ function trendEntryOf(e) {
   const base = { candidateId: e.candidate_id, reqId: e.req_id, at: e.event_at };
   const canonical = normalizeStage(e.to_stage, EMPTY_STAGE_CONFIG);
   if (canonical) {
-    const counted = canonical === "SCREEN" /* SCREEN */ || canonical === "HM_SCREEN" /* HM_SCREEN */ || canonical === "ONSITE" /* ONSITE */;
-    return { ...base, key: canonical, stages: counted ? [canonical] : [] };
+    const counted2 = canonical === "SCREEN" /* SCREEN */ || canonical === "HM_SCREEN" /* HM_SCREEN */ || canonical === "ONSITE" /* ONSITE */;
+    return { ...base, key: canonical, stages: counted2 ? [canonical] : [] };
   }
   const lower = e.to_stage.toLowerCase();
   const stages = [];
@@ -6753,7 +6813,7 @@ function buildCompanyOutreach({ rows, weeks, window, filters, users, now }) {
     return { weekStart, read: !!w, truncated: !!w?.truncated, readAt: Number.isFinite(ms) ? new Date(ms) : null };
   });
   const readWeeks = shownWeeks.filter((w) => w.read).map((w) => w.weekStart);
-  const counted = new Set(readWeeks);
+  const counted2 = new Set(readWeeks);
   const match2 = matchOutreachPeople(rows, users);
   const selected = filters?.recruiterIds?.length ? new Set(filters.recruiterIds) : null;
   const inScope = (row) => {
@@ -6765,7 +6825,7 @@ function buildCompanyOutreach({ rows, weeks, window, filters, users, now }) {
   const rowIndex = /* @__PURE__ */ new Map();
   let total = readWeeks.length ? emptyCompanyCounts() : null;
   for (const row of rows) {
-    if (!counted.has(row.week_start) || !inScope(row)) continue;
+    if (!counted2.has(row.week_start) || !inScope(row)) continue;
     const id = companyRowId(row);
     rowIndex.set(id, row);
     const counts = byCompany.get(row.company) ?? emptyCompanyCounts();
@@ -6935,7 +6995,7 @@ function buildOutreachPackSection(summary, anonMaps) {
   ));
   const notMatched = withOutreach.filter((person) => person.kind === "not_matched");
   const noOwner = withOutreach.filter((person) => person.kind === "no_owner");
-  const sum = (list, pick) => list.reduce((n, person) => n + pick(person.totals), 0);
+  const sum = (list, pick) => list.reduce((n2, person) => n2 + pick(person.totals), 0);
   const current = summary.currentWeek;
   return {
     ...base,
@@ -6952,7 +7012,7 @@ function buildOutreachPackSection(summary, anonMaps) {
       contacted: sum(notMatched, (c) => c.contacted),
       by_agents_no_one_approving: sum(notMatched, (c) => c.byEnrolledBy.agent_auto),
       // No name, email or key: only whether one of them out-did every PlatoVue person.
-      most_by_one_user: notMatched.reduce((n, person) => Math.max(n, person.totals.contacted), 0)
+      most_by_one_user: notMatched.reduce((n2, person) => Math.max(n2, person.totals.contacted), 0)
     },
     no_owner: { contacted: sum(noOwner, (c) => c.contacted), by_agents_no_one_approving: sum(noOwner, (c) => c.byEnrolledBy.agent_auto) }
   };
@@ -7376,6 +7436,7 @@ function buildExplainSummaries(explanations) {
   };
 }
 var ACTIONS_NOT_LOADED = "The action queue was not supplied to this Fact Pack, so no action counts are available.";
+var ACTIONS_NONE_OPEN = "There are no open actions in this scope.";
 function buildActionSections(actions, anonMaps) {
   if (!actions) {
     return {
@@ -7415,6 +7476,8 @@ function buildActionSections(actions, anonMaps) {
   return {
     actions: {
       available: true,
+      // Loaded and empty is an answer of its own, not "not loaded".
+      ...openActions.length === 0 ? { note: ACTIONS_NONE_OPEN } : {},
       top_p0: p0Actions.slice(0, MAX_TOP_ACTIONS).map(toSummary),
       top_p1: p1Actions.slice(0, MAX_TOP_ACTIONS).map(toSummary),
       by_owner_type: {
@@ -7433,7 +7496,7 @@ function buildActionSections(actions, anonMaps) {
     }
   };
 }
-function buildVelocityData(cohort, stageMapping, sink) {
+function buildVelocityData(cohort, stageMapping, sink, now = /* @__PURE__ */ new Date()) {
   const { candidates, events, filters } = cohort;
   const stageOrder = [
     "APPLIED" /* APPLIED */,
@@ -7510,7 +7573,6 @@ function buildVelocityData(cohort, stageMapping, sink) {
   const avgDaysToHire = daysToHire.length > 0 ? Math.round(daysToHire.reduce((a, b) => a + b, 0) / daysToHire.length) : null;
   const avgDaysToOffer = daysToOffer.length > 0 ? Math.round(daysToOffer.reduce((a, b) => a + b, 0) / daysToOffer.length) : null;
   const byMonth = /* @__PURE__ */ new Map();
-  const now = /* @__PURE__ */ new Date();
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     byMonth.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, 0);
@@ -7528,15 +7590,15 @@ function buildVelocityData(cohort, stageMapping, sink) {
     }
   }
   const hires_by_month = Array.from(byMonth.entries()).map(([month, hires]) => ({ month, hires }));
-  const monthKey = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
+  const monthKey2 = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
   const sumMonths = (keys) => keys.reduce((a, k) => a + (byMonth.get(k) ?? 0), 0);
   const qStart = Math.floor(now.getMonth() / 3) * 3;
   const thisQuarterKeys = [];
-  for (let m = qStart; m <= now.getMonth(); m++) thisQuarterKeys.push(monthKey(now.getFullYear(), m));
+  for (let m = qStart; m <= now.getMonth(); m++) thisQuarterKeys.push(monthKey2(now.getFullYear(), m));
   const lastQ = new Date(now.getFullYear(), qStart - 3, 1);
-  const lastQuarterKeys = [0, 1, 2].map((i) => monthKey(lastQ.getFullYear(), lastQ.getMonth() + i));
+  const lastQuarterKeys = [0, 1, 2].map((i) => monthKey2(lastQ.getFullYear(), lastQ.getMonth() + i));
   const ytdKeys = [];
-  for (let m = 0; m <= now.getMonth(); m++) ytdKeys.push(monthKey(now.getFullYear(), m));
+  for (let m = 0; m <= now.getMonth(); m++) ytdKeys.push(monthKey2(now.getFullYear(), m));
   const hires_windows = {
     this_quarter_to_date: { label: `Q${qStart / 3 + 1} ${now.getFullYear()} to date`, months: thisQuarterKeys, hires: sumMonths(thisQuarterKeys) },
     last_quarter: { label: `Q${lastQ.getMonth() / 3 + 1} ${lastQ.getFullYear()}`, months: lastQuarterKeys, hires: sumMonths(lastQuarterKeys) },
@@ -7905,6 +7967,18 @@ function buildBottleneckData(input) {
       worstOwnerType = ownerType;
     }
   });
+  const pageRank = (key) => {
+    const i = bottleneckSummary.top_stages.findIndex((s) => s.stage_key === key);
+    return i < 0 ? Number.POSITIVE_INFINITY : i;
+  };
+  let mostBreached = null;
+  for (const [stageKey, count2] of Object.entries(bottleneckSummary.breach_counts)) {
+    const policy = slaPolicies.find((p) => p.stage_key === stageKey);
+    if (!policy || count2 <= 0) continue;
+    if (!mostBreached || count2 > mostBreached.breach_count || count2 === mostBreached.breach_count && pageRank(stageKey) < pageRank(mostBreached.stage)) {
+      mostBreached = { stage: stageKey, display_name: policy.display_name, breach_count: count2, sla_hours: policy.sla_hours };
+    }
+  }
   return {
     available: true,
     // A stage is ranked only against a policy it has, so every top stage has its SLA.
@@ -7924,7 +7998,8 @@ function buildBottleneckData(input) {
       total_breach_hours: bottleneckSummary.top_reqs.reduce((sum, r) => sum + r.worst_breach_hours, 0),
       breaches_by_owner_type: bottleneckSummary.breach_by_owner_type,
       worst_stage: bottleneckSummary.top_stages[0]?.stage_key ?? null,
-      worst_owner_type: worstOwnerType
+      worst_owner_type: worstOwnerType,
+      most_breached_stage: mostBreached
     },
     coverage: coverageOut,
     deep_link: "/diagnose/bottlenecks"
@@ -7971,7 +8046,8 @@ var PENDING_BOTTLENECKS = {
   top_stages: [],
   summary: { total_breaches: 0, total_breach_hours: 0, breaches_by_owner_type: {}, worst_stage: null, worst_owner_type: null },
   coverage: { is_sufficient: false, snapshot_count: 0, day_span: 0, coverage_percent: 0 },
-  deep_link: "/diagnose/bottlenecks"
+  deep_link: "/diagnose/bottlenecks",
+  pending: true
 };
 function simpleFactPackCohort(context, now) {
   const { requisitions, candidates, events, filters } = context;
@@ -8140,7 +8216,7 @@ function buildSimpleFactPack(context) {
       }
     },
     forecast: buildForecastData(cohort.requisitions, cohort.candidates, []),
-    velocity: buildVelocityData(cohort, stageMapping),
+    velocity: buildVelocityData(cohort, stageMapping, void 0, now),
     sources: buildSourceData(cohort.candidates, metricFilters),
     capacity: buildCapacityData(users, cohort.requisitions),
     recruiter_performance: buildRecruiterPerformanceData(users, cohort, anonMaps),
@@ -8178,6 +8254,1296 @@ function withOutreachSection(pack, outreach, anonMaps) {
     meta: { ...pack.meta, capability_flags: { ...pack.meta.capability_flags, has_outreach_data: section.available } },
     outreach: section
   };
+}
+
+// src/productivity-dashboard/services/requisitionPurpose.ts
+function isReviewQueue(reqId, config) {
+  return Object.prototype.hasOwnProperty.call(config.requisitionPurposes || {}, reqId) && config.requisitionPurposes?.[reqId] === "review_queue";
+}
+function hiringRequisitions(requisitions, config) {
+  return requisitions.filter((req) => !isReviewQueue(req.req_id, config));
+}
+function reviewQueueIds(config) {
+  const purposes = config?.requisitionPurposes;
+  if (!purposes) return [];
+  return Object.keys(purposes).filter((reqId) => purposes[reqId] === "review_queue").sort();
+}
+function withoutReviewQueues(store, queueIds) {
+  if (queueIds.length === 0) return store;
+  const queues = new Set(queueIds);
+  const requisitions = store.requisitions.some((req) => queues.has(req.req_id)) ? store.requisitions.filter((req) => !queues.has(req.req_id)) : store.requisitions;
+  const dropped = /* @__PURE__ */ new Set();
+  const kept = /* @__PURE__ */ new Set();
+  for (const c of store.candidates) (queues.has(c.req_id) ? dropped : kept).add(c.candidate_id);
+  const candidates = dropped.size > 0 ? store.candidates.filter((c) => !queues.has(c.req_id)) : store.candidates;
+  kept.forEach((id) => dropped.delete(id));
+  const onQueue = (e) => e.req_id ? queues.has(e.req_id) : e.candidate_id != null && dropped.has(e.candidate_id);
+  const events = store.events.some(onQueue) ? store.events.filter((e) => !onQueue(e)) : store.events;
+  const snapshotEvents = store.snapshotEvents?.some(onQueue) ? store.snapshotEvents.filter((e) => !onQueue(e)) : store.snapshotEvents;
+  if (requisitions === store.requisitions && candidates === store.candidates && events === store.events && snapshotEvents === store.snapshotEvents) {
+    return store;
+  }
+  return { ...store, requisitions, candidates, events, ...store.snapshotEvents ? { snapshotEvents } : {} };
+}
+
+// src/productivity-dashboard/services/openReqStageVisibility.ts
+var PIPELINE_STAGES = [
+  { key: "APPLIED" /* APPLIED */, label: "Review" },
+  { key: "SCREEN" /* SCREEN */, label: "Recruiter screen" },
+  { key: "HM_SCREEN" /* HM_SCREEN */, label: "HM screen" },
+  { key: "ONSITE" /* ONSITE */, label: "Onsite" },
+  { key: "FINAL" /* FINAL */, label: "Final" },
+  { key: "OFFER" /* OFFER */, label: "Offer" }
+];
+var PIPELINE_COLUMNS = [...PIPELINE_STAGES, { key: "Other", label: "Unmapped" }];
+var mappingCache = /* @__PURE__ */ new WeakMap();
+function pipelineStage(raw, config) {
+  let mappings = mappingCache.get(config.stageMapping.mappings);
+  if (!mappings) {
+    mappings = new Map(config.stageMapping.mappings.map((mapping) => [mapping.atsStage, mapping.canonicalStage]));
+    mappingCache.set(config.stageMapping.mappings, mappings);
+  }
+  const normalized = raw ? mappings.get(raw) || normalizeStage(raw, config.stageMapping) : null;
+  if (normalized === "LEAD" /* LEAD */) return "APPLIED" /* APPLIED */;
+  return PIPELINE_STAGES.some((stage) => stage.key === normalized) ? normalized : "Other";
+}
+function openReqStageVisibility(requisitions, candidates, events, config, cutoff) {
+  const reqIds = new Set(hiringRequisitions(requisitions, config).map((req) => req.req_id));
+  const used = /* @__PURE__ */ new Set();
+  const mapped = new Set(config.stageMapping.mappings.map((mapping) => pipelineStage(mapping.atsStage, config)));
+  const validDate = (date) => !!date && Number.isFinite(date.getTime()) && date <= cutoff;
+  const record = (raw) => {
+    const stage = pipelineStage(raw, config);
+    if (stage !== "Other") used.add(stage);
+  };
+  for (const candidate of candidates) {
+    if (!reqIds.has(candidate.req_id)) continue;
+    record(candidate.current_stage);
+    if (candidate.disposition === "Active" /* Active */ && !validDate(candidate.offer_accepted_at) && pipelineStage(candidate.current_stage, config) === "Other") used.add("Other");
+    const dates = [
+      ["APPLIED" /* APPLIED */, candidate.applied_at],
+      ["SCREEN" /* SCREEN */, candidate.stage_timestamps?.screen_at],
+      ["HM_SCREEN" /* HM_SCREEN */, candidate.stage_timestamps?.hm_screen_at],
+      ["ONSITE" /* ONSITE */, candidate.stage_timestamps?.onsite_at],
+      ["FINAL" /* FINAL */, candidate.stage_timestamps?.final_at],
+      ["OFFER" /* OFFER */, candidate.offer_extended_at || candidate.offer_accepted_at]
+    ];
+    for (const [stage, date] of dates) if (validDate(date)) used.add(stage);
+  }
+  for (const event of events) {
+    if (!reqIds.has(event.req_id) || !Number.isFinite(event.event_at?.getTime())) continue;
+    if (event.event_type === "INTERVIEW_SCHEDULED" /* INTERVIEW_SCHEDULED */ || validDate(event.event_at)) {
+      record(event.from_stage);
+      record(event.to_stage);
+    }
+  }
+  const hasMappings = config.stageMapping.mappings.length > 0;
+  return PIPELINE_COLUMNS.map((stage) => {
+    const preference = config.openReqStageVisibility?.[stage.key] || "auto";
+    const hasData = used.has(stage.key);
+    const isMapped = stage.key !== "Other" && mapped.has(stage.key);
+    const visible = stage.key === "Other" ? preference === "show" || preference !== "hide" && hasData : hasData || preference === "show" || preference !== "hide" && (isMapped || !hasMappings);
+    return { ...stage, preference, visible, hasData, isMapped };
+  });
+}
+
+// src/productivity-dashboard/services/openReqPipelineHealth.ts
+function pipelineNotAssessed(remaining, paused = false) {
+  if (paused) return { tone: "neutral", label: "Paused", detail: "Resume the role before assessing coverage." };
+  if (remaining === 0) return { tone: "neutral", label: "No openings to fill", detail: "Review accepted offers and planned starts." };
+  return null;
+}
+function openReqPipelineHealth(projection, remaining, paused = false) {
+  const notAssessed = pipelineNotAssessed(remaining, paused);
+  if (notAssessed) return notAssessed;
+  if (remaining === null || !Number.isSafeInteger(remaining) || remaining < 0 || !projection || projection.modeled !== projection.active || projection.fillProbability === null || !Number.isFinite(projection.fillProbability) || projection.fillProbability < 0 || projection.fillProbability > 1 || projection.expectedAcceptances === null || !Number.isFinite(projection.expectedAcceptances) || projection.expectedAcceptances < 0) {
+    return { tone: "neutral", label: "Needs evidence", detail: "Not enough evidence to assess the full pipeline. Unknown is not a shortfall." };
+  }
+  const probability = projection.fillProbability;
+  const tone = probability >= 0.8 && projection.expectedAcceptances >= remaining ? "success" : probability >= 0.5 ? "warning" : "danger";
+  return {
+    tone,
+    label: tone === "success" ? "Enough if rates hold" : tone === "warning" ? "Pipeline at risk" : "More pipeline needed",
+    detail: `${Math.round(probability * 100)}% modeled chance of filling ${remaining} ${remaining === 1 ? "opening" : "openings"}; \u2248${projection.expectedAcceptances.toFixed(1)} expected acceptances. Conditional on historical rates, not validated confidence or an on-time prediction.`
+  };
+}
+
+// src/productivity-dashboard/services/cohortConstants.ts
+var MIN_COHORT_HIRES = 5;
+
+// src/productivity-dashboard/services/dataWindowService.ts
+function dataWindowCutoff(days, now = /* @__PURE__ */ new Date()) {
+  if (!days || days <= 0) return null;
+  return new Date(now.getTime() - days * 864e5);
+}
+function dataWindowStart(days, now = /* @__PURE__ */ new Date()) {
+  const cutoff = dataWindowCutoff(days, now);
+  if (!cutoff) return null;
+  const day = startOfDay(cutoff);
+  return day.getTime() === cutoff.getTime() ? day : addDays(day, 1);
+}
+
+// src/productivity-dashboard/services/paceService.ts
+var PACE_STEPS = [
+  "APPLIED" /* APPLIED */,
+  "SCREEN" /* SCREEN */,
+  "HM_SCREEN" /* HM_SCREEN */,
+  "ONSITE" /* ONSITE */,
+  "FINAL" /* FINAL */,
+  "OFFER" /* OFFER */
+];
+var PACE_STEP_LABEL = Object.fromEntries(DEFAULT_SLA_POLICIES.map((p) => [p.stage_key, p.display_name]));
+function currentStayStart(entries, reqId, stage) {
+  const onReq = entries.filter((e) => e.event.req_id === reqId);
+  let i = onReq.length - 1;
+  while (i >= 0 && onReq[i].stage !== stage) i--;
+  if (i < 0) return void 0;
+  if (i < onReq.length - 1) return null;
+  while (i > 0 && onReq[i - 1].stage === stage) i--;
+  return onReq[i].at;
+}
+var percentile90 = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(0.9 * sorted.length))];
+};
+function paceLines(events, candidates, config, asOf) {
+  const from = dataWindowStart(config.dataWindowDays, asOf)?.getTime() ?? -Infinity;
+  const hired = new Set(candidates.filter((c) => c.hired_at && c.hired_at.getTime() <= asOf.getTime() && c.hired_at.getTime() >= from).map((c) => c.candidate_id));
+  const stays = stageStaysFromEntries(groupStageEntries(events.filter((e) => hired.has(e.candidate_id) && e.event_at && e.event_at.getTime() <= asOf.getTime()), config.stageMapping));
+  const lines = [];
+  for (const stage of PACE_STEPS) {
+    const policy = config.slaPolicies?.find((p) => p.stage_key === stage && p.enabled);
+    if (policy) {
+      lines.push({ stage, days: policy.sla_hours / 24, source: "policy", hires: 0 });
+      continue;
+    }
+    const days = (stays.get(stage) ?? []).map((s) => s.days);
+    if (days.length >= MIN_COHORT_HIRES) lines.push({ stage, days: percentile90(days), source: "hires", hires: days.length });
+  }
+  return lines;
+}
+function measurePace(input) {
+  const { requisitions, candidates, events, config, now } = input;
+  const lines = paceLines(events, candidates, config, now);
+  const lineFor = new Map(lines.map((l) => [l.stage, l]));
+  const open = new Set(hiringRequisitions(requisitions, config).filter((r) => r.status === "Open" /* Open */).map((r) => r.req_id));
+  const waiting = candidates.filter((c) => open.has(c.req_id) && c.disposition === "Active" /* Active */ && !c.offer_accepted_at && !c.hired_at && !c.removed_in_ats_at);
+  const ids = new Set(waiting.map((c) => c.candidate_id));
+  const entries = groupStageEntries(events.filter((e) => ids.has(e.candidate_id) && e.event_at && e.event_at.getTime() <= now.getTime()), config.stageMapping, { reqIds: open });
+  const behind = [];
+  const measured = {};
+  let unknownStart = 0;
+  for (const c of waiting) {
+    const stage = normalizeStage(c.current_stage, config.stageMapping);
+    if (!stage || !PACE_STEPS.includes(stage)) continue;
+    const start = currentStayStart(entries.get(c.candidate_id) ?? [], c.req_id, stage);
+    const since = start !== void 0 ? start : stage === "APPLIED" /* APPLIED */ ? c.applied_at ?? null : null;
+    if (!since) {
+      unknownStart++;
+      continue;
+    }
+    measured[stage] = (measured[stage] ?? 0) + 1;
+    const days = calendarDays(now, since);
+    const line = lineFor.get(stage);
+    if (line && days > line.days) behind.push({ candidateId: c.candidate_id, reqId: c.req_id, stage, since, days });
+  }
+  behind.sort((a, b) => b.days - a.days);
+  return { asOf: now, lines, behind, measured, unknownStart };
+}
+var OWNER = { HM: "HIRING_MANAGER", RECRUITER: "RECRUITER" };
+var PACE_ALERT_STEPS = ["SCREEN" /* SCREEN */, "HM_SCREEN" /* HM_SCREEN */, "ONSITE" /* ONSITE */, "FINAL" /* FINAL */];
+function paceActions(report, requisitions, users, covered = /* @__PURE__ */ new Set()) {
+  if (!report || report.behind.length === 0) return [];
+  const reqById = new Map(requisitions.map((r) => [r.req_id, r]));
+  const userById = new Map(users.map((u) => [u.user_id, u]));
+  const lineFor = new Map(report.lines.map((l) => [l.stage, l]));
+  const groups = /* @__PURE__ */ new Map();
+  for (const w of report.behind) {
+    if (!PACE_ALERT_STEPS.includes(w.stage)) continue;
+    if (covered.has(w.candidateId)) continue;
+    const key = `${w.reqId}|${w.stage}`;
+    const list = groups.get(key);
+    if (list) list.push(w);
+    else groups.set(key, [w]);
+  }
+  const asOf = new Date(report.asOf);
+  const actions = [];
+  for (const [key, people] of groups) {
+    const [reqId, stage] = key.split("|");
+    const req = reqById.get(reqId);
+    if (!req) continue;
+    const line = lineFor.get(stage);
+    const owner = attributeDelay(stage, reqId, reqById, userById, DEFAULT_SLA_POLICIES);
+    const ownerType = OWNER[owner.owner_type] ?? "TA_OPS";
+    const priority = "P1";
+    const label = PACE_STEP_LABEL[stage] ?? stage;
+    const ids = people.map((p) => p.candidateId).sort();
+    const longest = Math.max(...people.map((p) => p.days));
+    const lineDays = Math.round(line.days);
+    actions.push({
+      action_id: generateActionId(ownerType, owner.owner_id ?? "unassigned", reqId, "PACE_BEHIND") + ":" + stage + ":" + hashIds(ids),
+      owner_type: ownerType,
+      owner_id: owner.owner_id ?? "",
+      owner_name: owner.owner_name ?? "",
+      req_id: reqId,
+      req_title: req.req_title,
+      ...ids.length === 1 ? { application_id: ids[0] } : {},
+      candidate_ids: ids,
+      action_type: "PACE_BEHIND",
+      // One title per step, so the full list groups them; the count is in the reason.
+      title: `Waiting past pace at ${label}`,
+      priority,
+      due_in_days: 0,
+      due_date: asOf,
+      evidence: {
+        kpi_key: "pace",
+        explain_provider_key: "pace",
+        short_reason: `${ids.length} ${ids.length === 1 ? "person has" : "people have"} waited ` + (line.source === "hires" ? `longer than 9 in 10 of your hires did (${lineDays} ${lineDays === 1 ? "day" : "days"}); longest ${longest} days` : `past your ${lineDays}-day limit; longest ${longest} days`)
+      },
+      recommended_steps: [
+        `Move each one forward or close them out`,
+        "Book or chase the next step for each one, longest wait first"
+      ],
+      created_at: asOf,
+      status: "OPEN"
+    });
+  }
+  return actions;
+}
+function hashIds(ids) {
+  let h = 0;
+  for (const id of ids) for (let i = 0; i < id.length; i++) h = h * 31 + id.charCodeAt(i) | 0;
+  return (h >>> 0).toString(36);
+}
+
+// src/productivity-dashboard/services/phoneBriefService.ts
+var BRIEF_LIST_TOP = 3;
+var attentionRoles = (roles) => roles.filter((role) => role.row.condition === "Needs attention");
+var LATE_STAGES = /* @__PURE__ */ new Set(["ONSITE" /* ONSITE */, "FINAL" /* FINAL */]);
+function saidYes(journey) {
+  return (journey.votes?.yes ?? 0) > 0 && (journey.votes?.no ?? 0) === 0;
+}
+var ALERT_STEPS = new Set(PACE_ALERT_STEPS);
+var STAGE_LABEL = new Map(PIPELINE_STAGES.map((stage) => [stage.key, stage.label]));
+var byChance = (a, b) => Number(b.offerNotSent) - Number(a.offerNotSent) || (b.offerChance?.rate ?? -1) - (a.offerChance?.rate ?? -1) || b.votes.yes - a.votes.yes || a.candidate.candidate_id.localeCompare(b.candidate.candidate_id);
+var STAGE_RANK = new Map(PIPELINE_STAGES.map((stage, index) => [stage.key, index]));
+var byOverdue = (a, b) => (STAGE_RANK.get(b.stage) ?? -1) - (STAGE_RANK.get(a.stage) ?? -1) || (b.ageDays ?? 0) - (b.lineDays ?? 0) - ((a.ageDays ?? 0) - (a.lineDays ?? 0)) || (b.ageDays ?? 0) - (a.ageDays ?? 0) || a.candidate.candidate_id.localeCompare(b.candidate.candidate_id);
+function buildPhoneBrief(input) {
+  const { rows, evidenceFor, config, requisitions, users } = input;
+  const reqById = new Map(requisitions.map((req) => [req.req_id, req]));
+  const userById = new Map(users.map((user) => [user.user_id, user]));
+  const actionableHM = makeActionableHMFilter(users);
+  const actionableRecruiter = makeActionableRecruiterFilter(users);
+  const personKey = interviewPersonKeyOf(users);
+  const closeToOffer = [];
+  const closeToOfferUntimed = [];
+  const stuckAfterYes = [];
+  const waiting = [];
+  const parked = [];
+  const roles = [];
+  const timing = { current: 0, assessed: 0 };
+  const inScope = /* @__PURE__ */ new Set();
+  for (const row of rows) {
+    if (isReviewQueue(row.req.req_id, config)) continue;
+    inScope.add(row.req.req_id);
+    if (row.condition === "Paused") continue;
+    const evidence = evidenceFor(row);
+    const role = { row, health: openReqPipelineHealth(evidence.projection, row.remaining, false), waiting: [], closeToOffer: [], parked: [] };
+    roles.push(role);
+    const ratio = evidence.staleRatio ?? null;
+    for (const stage of evidence.stages) {
+      if (stage.key === "Other") continue;
+      const stale = new Set(stage.stale);
+      const alert = ALERT_STEPS.has(stage.key);
+      if (alert) {
+        timing.current += stage.current.length;
+        timing.assessed += stage.assessed;
+      }
+      for (const journey of stage.current) {
+        const usual = journey.stageBaseline?.medianDays ?? null;
+        const item = () => {
+          const owner = attributeDelay(stage.key, row.req.req_id, reqById, userById);
+          const ownerKind = owner.owner_type === "HM" || owner.owner_type === "RECRUITER" ? owner.owner_type : null;
+          return {
+            journey,
+            candidate: journey.candidate,
+            row,
+            stage: stage.key,
+            stageLabel: STAGE_LABEL.get(stage.key) ?? stage.label,
+            ageDays: journey.ageDays,
+            usualDays: usual,
+            lineDays: usual !== null && ratio !== null ? usual * ratio : null,
+            votes: journey.votes ?? { yes: 0, no: 0 },
+            offerChance: journey.offerChance ?? null,
+            nextInterviewAt: journey.nextInterview?.at ?? null,
+            offerNotSent: stage.key === "OFFER" /* OFFER */ && isInOfferStageNotSent(journey.candidate, config.stageMapping),
+            parked: isParked,
+            owner: owner.owner_id && ownerKind ? { id: owner.owner_id, kind: ownerKind } : null
+          };
+        };
+        const positive = saidYes(journey);
+        const booked = journey.nextInterview !== null;
+        const isParked = !booked && journey.ageDays !== null && journey.ageDays >= ABANDONED_STAGE_DAYS;
+        if (stage.key === "OFFER" /* OFFER */) {
+          if (!isInOfferStageNotSent(journey.candidate, config.stageMapping)) continue;
+          const entry2 = item();
+          if (isParked) {
+            parked.push(entry2);
+            role.parked.push(entry2);
+            continue;
+          }
+          closeToOffer.push(entry2);
+          role.closeToOffer.push(entry2);
+          continue;
+        }
+        if (!alert) continue;
+        if (isParked) {
+          const entry2 = item();
+          parked.push(entry2);
+          role.parked.push(entry2);
+          continue;
+        }
+        if (stale.has(journey)) {
+          const entry2 = item();
+          waiting.push(entry2);
+          role.waiting.push(entry2);
+          if (positive) stuckAfterYes.push(entry2);
+          continue;
+        }
+        if (!positive || !LATE_STAGES.has(stage.key)) continue;
+        const timed = booked || journey.ageDays !== null && usual !== null && usual > 0;
+        const entry = item();
+        if (!timed) {
+          closeToOfferUntimed.push(entry);
+          continue;
+        }
+        closeToOffer.push(entry);
+        role.closeToOffer.push(entry);
+      }
+    }
+  }
+  closeToOffer.sort(byChance);
+  closeToOfferUntimed.sort(byChance);
+  stuckAfterYes.sort(byOverdue);
+  waiting.sort(byOverdue);
+  parked.sort(byOverdue);
+  const people = /* @__PURE__ */ new Map();
+  const personFor = (id, role) => {
+    const key = personKey(id);
+    if (!key) return null;
+    let person = people.get(key);
+    if (!person) {
+      person = { key, ids: [], roles: [], waiting: [], waitingAfterYes: 0, scorecards: [], oldestDays: null };
+      people.set(key, person);
+    }
+    if (!person.ids.includes(id)) person.ids.push(id);
+    if (!person.roles.includes(role)) person.roles.push(role);
+    return person;
+  };
+  const older = (person, days) => {
+    if (days !== null && (person.oldestDays === null || days > person.oldestDays)) person.oldestDays = days;
+  };
+  for (const entry of waiting) {
+    if (!entry.owner) continue;
+    const actionable = entry.owner.kind === "HM" ? actionableHM(entry.owner.id) : actionableRecruiter(entry.owner.id);
+    if (!actionable) continue;
+    const person = personFor(entry.owner.id, entry.owner.kind);
+    if (!person) continue;
+    person.waiting.push(entry);
+    if (saidYes(entry.journey)) person.waitingAfterYes++;
+    older(person, entry.ageDays);
+  }
+  for (const card of input.owedScorecards ?? []) {
+    if (!card.interviewerId || !inScope.has(card.reqId) || !actionableHM(card.interviewerId)) continue;
+    const person = personFor(card.interviewerId, "INTERVIEWER");
+    if (!person) continue;
+    person.scorecards.push(card);
+    older(person, card.daysWaiting);
+  }
+  const ranked = [...people.values()].sort((a, b) => b.waitingAfterYes - a.waitingAfterYes || b.waiting.length + b.scorecards.length - (a.waiting.length + a.scorecards.length) || (b.oldestDays ?? -1) - (a.oldestDays ?? -1) || a.key.localeCompare(b.key));
+  const conditionRank = { "Needs attention": 0, "Unable to assess": 1, "No detected issues": 2, Paused: 3 };
+  const toneRank = { danger: 0, warning: 1, neutral: 2, success: 3 };
+  roles.sort((a, b) => conditionRank[a.row.condition] - conditionRank[b.row.condition] || b.waiting.length - a.waiting.length || toneRank[a.health.tone] - toneRank[b.health.tone] || a.row.req.req_title.localeCompare(b.row.req.req_title, void 0, { numeric: true }) || a.row.req.req_id.localeCompare(b.row.req.req_id));
+  return { closeToOffer, closeToOfferUntimed, stuckAfterYes, waiting, parked, people: ranked, roles, timing };
+}
+
+// src/productivity-dashboard/components/v2/format.ts
+function formatDateRange(start, end) {
+  return `${format(start, isSameYear(start, end) ? "MMM d" : "MMM d, yyyy")} \u2013 ${format(end, "MMM d, yyyy")}`;
+}
+
+// src/productivity-dashboard/components/v2/assistant/answerFormat.ts
+var ID_WORDS = {
+  LEAD: "Lead",
+  APPLIED: "Applied",
+  SCREEN: "Screen",
+  HM_SCREEN: "HM screen",
+  ONSITE: "Onsite",
+  FINAL: "Final",
+  OFFER: "Offer",
+  HIRED: "Hired",
+  REJECTED: "Rejected",
+  WITHDREW: "Withdrew",
+  WITHDRAWN: "Withdrew"
+};
+var ACRONYMS = /* @__PURE__ */ new Set(["HM", "TTF", "TTH", "SLA", "KPI", "ATS", "HR"]);
+function humanizeId(value) {
+  if (!/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/.test(value) || value.length < 3) return value;
+  const known = ID_WORDS[value];
+  if (known) return known;
+  return value.split("_").map((word, index) => ACRONYMS.has(word) ? word : index === 0 ? word.charAt(0) + word.slice(1).toLowerCase() : word.toLowerCase()).join(" ");
+}
+
+// src/productivity-dashboard/services/openReqScan.ts
+function openReqStageLabel(name) {
+  return PIPELINE_COLUMNS.find((column) => column.key === name)?.label ?? humanizeId(name);
+}
+var OPEN_REQ_PIPELINE_GROUPS = [
+  { label: "Review", stages: ["LEAD" /* LEAD */, "APPLIED" /* APPLIED */] },
+  { label: "Screen", stages: ["SCREEN" /* SCREEN */] },
+  { label: "Interview", stages: ["HM_SCREEN" /* HM_SCREEN */, "ONSITE" /* ONSITE */, "FINAL" /* FINAL */] },
+  { label: "Offer", stages: ["OFFER" /* OFFER */] }
+];
+function openReqPipelineCounts(row) {
+  const counts = [0, 0, 0, 0, 0];
+  for (const stage of row.stages) {
+    const group = OPEN_REQ_PIPELINE_GROUPS.findIndex((item) => item.stages.includes(stage.canonical));
+    counts[group < 0 ? 4 : group] += stage.count;
+  }
+  return counts;
+}
+function openReqLeadSignal(row) {
+  return row.signals.find((item) => item.id.startsWith("stage-aging:")) || row.signals.find(isOperationalSignal);
+}
+function openReqNextAction(row) {
+  if (row.condition === "Paused") return { label: "Confirm reopening plan", evidence: "Paused in the source", section: "overview", attention: false };
+  const signal = openReqLeadSignal(row);
+  const stageName = signal?.id.replace(/^stage-aging:/, "") || "";
+  const stage = row.stages.find((item) => item.name === stageName);
+  if (signal) return {
+    label: signal.id === "no-movement" ? "Review stalled movement" : "Review waiting candidates",
+    evidence: signal.id === "no-movement" ? `${row.movementBusinessDays ?? "Unknown"} business days without movement` : stage?.medianAge != null && signal.excessDays != null ? `${openReqStageLabel(stage.name)}: ${Math.round(stage.medianAge)}d median wait \xB7 +${Math.round(signal.excessDays)}d vs history` : signal.title,
+    section: "overview",
+    attention: true
+  };
+  if (row.remaining === null) return { label: "Confirm opening count", evidence: "Remaining demand is unknown", section: "openings", attention: false };
+  if (row.remaining === 0) return { label: "Review opening status", evidence: "No unassigned openings recorded", section: "openings", attention: false };
+  if (!row.applications.length) return { label: "Review pipeline coverage", evidence: "No active, unaccepted applications", section: "pipeline", attention: false };
+  const missingAges = row.signals.find((item) => item.id === "stage-age-missing");
+  if (missingAges) return { label: "Review candidate wait times", evidence: missingAges.count ? `Wait time unknown for ${missingAges.count.toLocaleString()} ${missingAges.count === 1 ? "candidate" : "candidates"}` : "Candidate stage-entry dates are missing", section: "pipeline", attention: false };
+  if (row.signals.some((item) => item.id === "movement-history-partial")) return { label: "Review stage history", evidence: "Stage-change history is incomplete\u2014not proof of a delay", section: "data", attention: false };
+  if (row.condition === "Unable to assess") {
+    const gap = row.signals.find((item) => !isOperationalSignal(item));
+    return gap ? { label: "Review missing information", evidence: gap.title, section: "data", attention: false } : { label: "Review stage history", evidence: "No verified date to measure pipeline inactivity", section: "overview", attention: false };
+  }
+  return { label: "Explore pipeline", evidence: "No delay flagged by available checks", section: "pipeline", attention: false };
+}
+
+// src/productivity-dashboard/types/onTrackPlanTypes.ts
+var UTC_MONTH_ABBREVS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function formatUTCDate(d) {
+  return `${UTC_MONTH_ABBREVS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
+var STAGE_KEY_MAP = {
+  "Screen": "SCREEN" /* SCREEN */,
+  "HM Screen": "HM_SCREEN" /* HM_SCREEN */,
+  "Onsite": "ONSITE" /* ONSITE */,
+  "Offer": "OFFER" /* OFFER */
+};
+var STAGE_LABEL_MAP = Object.fromEntries(
+  Object.entries(STAGE_KEY_MAP).map(([label, key]) => [key, label])
+);
+
+// src/productivity-dashboard/services/openReqDiagnostics.ts
+function reportedRequisitionAge(req, cutoff) {
+  const opened = validOperationalDate(req.opened_at, cutoff);
+  if (!opened) return null;
+  return calendarDays(cutoff, opened);
+}
+function addStageAgeSignals(rows, buildLookup, configuredRatio = 1.5, history) {
+  const ratio = Number.isFinite(configuredRatio) && configuredRatio > 1 ? configuredRatio : 1.5;
+  let lookup;
+  const pending = [];
+  const result = rows.map((row) => {
+    if (row.condition === "Paused") return row;
+    const signals = [];
+    for (const stage of row.stages) {
+      if (stage.canonical === "Unmapped" || stage.count === 0 || stage.knownAgeCount !== stage.count || stage.medianAge === null) continue;
+      lookup ??= buildLookup();
+      const baseline = lookup(row.req, stage.name);
+      if (!baseline || baseline.sampleSize < 30 || baseline.medianDays <= 0 || !Number.isFinite(baseline.medianDays) || stage.medianAge <= baseline.medianDays * ratio) continue;
+      const stageAging = {
+        stage: stage.name,
+        medianAge: stage.medianAge,
+        oldestAge: stage.oldestAge,
+        usualDays: baseline.medianDays,
+        ratio,
+        cohort: baseline.cohort,
+        sampleSize: baseline.sampleSize,
+        periodStart: baseline.periodStart,
+        periodEnd: baseline.periodEnd
+      };
+      if (history) pending.push({ evidence: stageAging, applications: row.applications });
+      signals.push({
+        id: `stage-aging:${stage.name}`,
+        title: `${openReqStageLabel(stage.name)}: longer than the historical comparison`,
+        count: stage.count,
+        excessDays: stage.medianAge - baseline.medianDays,
+        detail: `Median current age ${stage.medianAge} days versus ${baseline.medianDays.toFixed(1)} days historically (${(stage.medianAge / baseline.medianDays).toFixed(1)}\xD7; investigation threshold ${ratio}\xD7). ${stage.count} applications with known ages; oldest ${stage.oldestAge ?? "unknown"} days. ${baseline.cohort}; ${baseline.sampleSize} completed intervals, ${formatUTCDate(new Date(baseline.periodStart))} through ${formatUTCDate(new Date(baseline.periodEnd))}. Active waiting times and completed intervals are different populations, not a forecast or proof of fault.`,
+        action: "Review the stage evidence with the hiring team and agree the next step. No individual owner is inferred.",
+        stageAging
+      });
+    }
+    return signals.length ? { ...row, signals: [...row.signals, ...signals], condition: "Needs attention" } : row;
+  });
+  if (history && pending.length) attachStageAges(pending, history);
+  return result;
+}
+function attachStageAges(pending, { events, cutoff }) {
+  const members = pending.map(({ evidence, applications }) => applications.flatMap((candidate, index) => (candidate.current_stage || "Unknown stage") === evidence.stage ? [{ candidate, index }] : []));
+  const wanted = new Set(members.flatMap((list) => list.map((member) => member.candidate.candidate_id)));
+  const eventsByApplication = /* @__PURE__ */ new Map();
+  for (const event of events) {
+    if (!wanted.has(event.candidate_id)) continue;
+    const bucket = eventsByApplication.get(event.candidate_id);
+    if (bucket) bucket.push(event);
+    else eventsByApplication.set(event.candidate_id, [event]);
+  }
+  pending.forEach(({ evidence }, at) => {
+    evidence.applications = members[at].map(({ candidate, index }) => {
+      const entered = currentOperationalStageEntry(candidate, eventsByApplication.get(candidate.candidate_id) || [], cutoff);
+      return { index, age: entered ? calendarDays(cutoff, entered) : null, enteredAt: entered ? entered.toISOString() : null };
+    });
+  });
+}
+
+// src/productivity-dashboard/services/openReqStageBaselines.ts
+function stageBaselinePeriodStart(cutoff) {
+  const periodStart = new Date(cutoff);
+  periodStart.setUTCFullYear(periodStart.getUTCFullYear() - 1);
+  return periodStart;
+}
+function buildOperationalStageBaselines(requisitions, events, cutoff) {
+  const reqById = new Map(requisitions.map((req) => [req.req_id, req]));
+  const byApplication = /* @__PURE__ */ new Map();
+  const periodStart = stageBaselinePeriodStart(cutoff);
+  const seen = /* @__PURE__ */ new Set();
+  const byStage = /* @__PURE__ */ new Map();
+  for (const event of events) {
+    if (seen.has(event.event_id) || !validOperationalDate(event.event_at, cutoff)) continue;
+    const visit = verifiedGreenhouseStageVisit(event, cutoff);
+    if (visit) {
+      seen.add(event.event_id);
+      const req = reqById.get(event.req_id);
+      if (req && visit.exited && visit.exited >= periodStart && event.to_stage) {
+        const bucket2 = byStage.get(event.to_stage) || [];
+        bucket2.push({ stage: event.to_stage, functionName: req.function, level: req.level, days: calendarDays(visit.exited, visit.entered) });
+        byStage.set(event.to_stage, bucket2);
+      }
+      continue;
+    }
+    if (event.candidate_id.startsWith("gh-app-") || event.req_id.startsWith("gh-job-")) continue;
+    if (!["STAGE_CHANGE" /* STAGE_CHANGE */, "REJECTION_SENT" /* REJECTION_SENT */, "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */].includes(event.event_type)) continue;
+    if (event.event_type === "STAGE_CHANGE" /* STAGE_CHANGE */ && !event.to_stage) continue;
+    seen.add(event.event_id);
+    const key = JSON.stringify([event.req_id, event.candidate_id]);
+    const bucket = byApplication.get(key) || [];
+    bucket.push(event);
+    byApplication.set(key, bucket);
+  }
+  for (const entries of byApplication.values()) {
+    entries.sort((first, second) => first.event_at.getTime() - second.event_at.getTime());
+    let entered = null;
+    for (const event of entries) {
+      const terminal = event.event_type === "REJECTION_SENT" /* REJECTION_SENT */ || event.event_type === "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */;
+      if (!terminal && entered && event.to_stage === entered.to_stage) continue;
+      if (entered && event.from_stage === entered.to_stage && event.event_at >= periodStart) {
+        const req = reqById.get(event.req_id);
+        const days = calendarDays(event.event_at, entered.event_at);
+        if (req && days >= 0 && entered.to_stage) {
+          const bucket = byStage.get(entered.to_stage) || [];
+          bucket.push({ stage: entered.to_stage, functionName: req.function, level: req.level, days });
+          byStage.set(entered.to_stage, bucket);
+        }
+      }
+      entered = terminal ? null : event;
+    }
+  }
+  const cache = /* @__PURE__ */ new Map();
+  return (req, stage) => {
+    let cachedByLevel = cache.get(req.function);
+    if (!cachedByLevel) {
+      cachedByLevel = /* @__PURE__ */ new Map();
+      cache.set(req.function, cachedByLevel);
+    }
+    let cached = cachedByLevel.get(req.level);
+    if (!cached) {
+      cached = /* @__PURE__ */ new Map();
+      cachedByLevel.set(req.level, cached);
+    }
+    if (cached.has(stage)) return cached.get(stage) || null;
+    const remember = (value) => {
+      cached.set(stage, value);
+    };
+    const all = byStage.get(stage) || [];
+    const tiers = [
+      { label: `${req.function} \xB7 ${req.level}`, intervals: req.function && req.level ? all.filter((interval) => interval.functionName === req.function && interval.level === req.level) : [] },
+      { label: `${req.function}`, intervals: req.function ? all.filter((interval) => interval.functionName === req.function) : [] },
+      { label: "Company \xB7 exact recorded stage", intervals: all }
+    ];
+    const selected = tiers.find((tier) => tier.intervals.length >= 30);
+    if (!selected) {
+      remember(null);
+      return null;
+    }
+    const days = selected.intervals.map((interval) => interval.days).sort((first, second) => first - second);
+    const middle = Math.floor(days.length / 2);
+    const baseline = {
+      medianDays: days.length % 2 ? days[middle] : (days[middle - 1] + days[middle]) / 2,
+      sampleSize: days.length,
+      cohort: selected.label,
+      periodStart: periodStart.toISOString(),
+      periodEnd: cutoff.toISOString(),
+      basis: "Completed recorded stage intervals in loaded history; repeat visits count separately, and rejection/withdrawal exits are included. At least 30 intervals are required. Greenhouse first-observation events are excluded because they do not preserve complete repeat visits."
+    };
+    remember(baseline);
+    return baseline;
+  };
+}
+
+// src/productivity-dashboard/services/openReqProjection.ts
+var dimension = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+var sourceKeys = /* @__PURE__ */ new Map();
+var sourceKey = (value) => {
+  if (typeof value !== "string") return "";
+  let key = sourceKeys.get(value);
+  if (key === void 0) {
+    key = ["unknown", "other", ""].includes(dimension(value)) ? "" : dimension(value);
+    sourceKeys.set(value, key);
+  }
+  return key;
+};
+var cohortKeys = (req) => {
+  const profile = [dimension(req.function), dimension(req.job_family), dimension(req.level)];
+  const location = [dimension(req.location_region), dimension(req.location_city), dimension(req.location_type)];
+  const hasLocation = !!(location[0] || location[1]);
+  return [
+    ...profile.every(Boolean) && hasLocation ? [`profile-location:${JSON.stringify([...profile, ...location])}`] : [],
+    ...profile.every(Boolean) ? [`profile:${JSON.stringify(profile)}`] : [],
+    ...profile[0] && profile[2] && hasLocation ? [`role-location:${JSON.stringify([profile[0], profile[2], ...location])}`] : [],
+    ...profile[0] && profile[2] ? [`role:${JSON.stringify([profile[0], profile[2]])}`] : [],
+    ...profile[0] && hasLocation ? [`function-location:${JSON.stringify([profile[0], ...location])}`] : [],
+    ...profile[0] ? [`function:${profile[0]}`] : [],
+    "company"
+  ];
+};
+var PROJECTION_COHORT_MINIMUM = 30;
+function groupedFillProbability(groups, needed) {
+  if (!Number.isSafeInteger(needed) || needed < 0) return null;
+  if (needed === 0) return 1;
+  if (groups.some((group) => !Number.isSafeInteger(group.count) || group.count < 0 || group.passed < 0 || group.total < group.passed)) return null;
+  if (groups.reduce((sum, group) => sum + group.count, 0) < needed) return 0;
+  if (needed > 100) return null;
+  let distribution = [1];
+  for (const group of groups) {
+    const alpha = group.passed + 1;
+    const beta = group.total - group.passed + 1;
+    let logProbability = 0;
+    for (let trial = 0; trial < group.count; trial++) logProbability += Math.log(beta + trial) - Math.log(alpha + beta + trial);
+    const probabilities = [Math.exp(logProbability)];
+    for (let successes = 0; successes < Math.min(group.count, needed - 1); successes++) {
+      logProbability += Math.log(group.count - successes) - Math.log(successes + 1) + Math.log(alpha + successes) - Math.log(beta + group.count - successes - 1);
+      probabilities.push(Math.exp(logProbability));
+    }
+    const next = Array(Math.min(needed, distribution.length + probabilities.length - 1)).fill(0);
+    distribution.forEach((probability, existing) => probabilities.forEach((addition, extra) => {
+      if (existing + extra < needed) next[existing + extra] += probability * addition;
+    }));
+    distribution = next;
+  }
+  return Math.min(1, Math.max(0, 1 - distribution.reduce((sum, value) => sum + value, 0)));
+}
+var child = (map, key, make) => {
+  let value = map.get(key);
+  if (value === void 0) {
+    value = make();
+    map.set(key, value);
+  }
+  return value;
+};
+var level = () => /* @__PURE__ */ new Map();
+function createProjectionModel(stages) {
+  const counts = level();
+  const cohorts = /* @__PURE__ */ new WeakMap();
+  const trainingBuckets = /* @__PURE__ */ new WeakMap();
+  let estimates = /* @__PURE__ */ new Map();
+  const getCohorts = (req) => {
+    let entry = cohorts.get(req);
+    if (!entry) {
+      entry = { keys: cohortKeys(req), own: `req:${req.req_id}` };
+      cohorts.set(req, entry);
+    }
+    return entry;
+  };
+  const keyFor = (cohort, stage, destination, feedback, source = "") => JSON.stringify([cohort, stage, destination, feedback, source]);
+  const transition = (cohort, stage, destination) => counts.get(cohort)?.get(stage)?.get(destination);
+  const add = (req, stage, destination, feedback, passed, source) => {
+    if (estimates.size) estimates = /* @__PURE__ */ new Map();
+    const channel = sourceKey(source);
+    let cached = trainingBuckets.get(req);
+    if (!cached) {
+      cached = level();
+      trainingBuckets.set(req, cached);
+    }
+    const byChannel = child(child(child(cached, stage, level), destination, level), feedback, level);
+    let buckets = byChannel.get(channel);
+    if (!buckets) {
+      buckets = [];
+      const { keys, own } = getCohorts(req);
+      for (const cohort of [...keys, own]) {
+        const bySignal = child(child(child(counts, cohort, level), stage, level), destination, level);
+        for (const signal of ["all", feedback]) for (const source2 of channel ? ["", channel] : [""]) {
+          buckets.push(child(child(bySignal, signal, level), source2, () => ({ passed: 0, total: 0 })));
+        }
+      }
+      byChannel.set(channel, buckets);
+    }
+    for (const value of buckets) {
+      value.total++;
+      if (passed) value.passed++;
+    }
+  };
+  const estimate = (req, stage, destination, feedback = "none", source) => {
+    const channel = sourceKey(source);
+    let forReq = estimates.get(req);
+    if (!forReq) {
+      forReq = level();
+      estimates.set(req, forReq);
+    }
+    const byChannel = child(child(child(forReq, stage, level), destination, level), feedback, level);
+    const hit = byChannel.get(channel);
+    if (hit) return hit.value;
+    const { keys, own } = getCohorts(req);
+    const mine = transition(own, stage, destination);
+    let result = null;
+    search: for (const cohort of keys) {
+      const theirs = transition(cohort, stage, destination);
+      for (const source2 of channel ? [channel, ""] : [""]) for (const signal of feedback === "none" ? ["all"] : [feedback, "all"]) {
+        const value = theirs?.get(signal)?.get(source2);
+        const ownValue = mine?.get(signal)?.get(source2);
+        const total = (value?.total || 0) - (ownValue?.total || 0);
+        const passed = (value?.passed || 0) - (ownValue?.passed || 0);
+        if (total >= PROJECTION_COHORT_MINIMUM) {
+          result = { total, passed, rate: (passed + 1) / (total + 2), cohort, feedback: signal !== "all", source: !!source2, key: keyFor(cohort, stage, destination, signal, source2) };
+          break search;
+        }
+      }
+    }
+    byChannel.set(channel, { value: result });
+    return result;
+  };
+  const yieldTo = (req, people, destination) => {
+    let expected = 0;
+    let modeled = 0;
+    let sourceModeled = 0;
+    let feedbackModeled = 0;
+    const estimates2 = [];
+    for (const person of people) {
+      const prediction = estimate(req, person.current, destination, person.feedback, person.source);
+      estimates2.push(prediction);
+      if (!prediction) continue;
+      expected += prediction.rate;
+      modeled++;
+      if (prediction.source) sourceModeled++;
+      if (prediction.feedback) feedbackModeled++;
+    }
+    return { expected: modeled === people.length ? expected : null, modeled, total: people.length, sourceModeled, feedbackModeled, estimates: estimates2 };
+  };
+  const project = (req, people, needed) => {
+    let expected = 0;
+    let modeled = 0;
+    let feedbackModeled = 0;
+    let sourceModeled = 0;
+    const groups = /* @__PURE__ */ new Map();
+    for (const person of people) {
+      const prediction = estimate(req, person.current, "accepted", person.feedback, person.source);
+      if (!prediction) continue;
+      modeled++;
+      if (prediction.feedback) feedbackModeled++;
+      if (prediction.source) sourceModeled++;
+      expected += prediction.rate;
+      const group = groups.get(prediction.key) || { count: 0, passed: prediction.passed, total: prediction.total };
+      group.count++;
+      groups.set(prediction.key, group);
+    }
+    const arrivals = stages.map((stage, index) => {
+      const eligible = people.filter((person) => stages.indexOf(person.current) >= 0 && stages.indexOf(person.current) < index);
+      let arrivalsExpected = 0;
+      let arrivalsModeled = 0;
+      for (const person of eligible) {
+        const prediction = estimate(req, person.current, stage, person.feedback, person.source);
+        if (prediction) {
+          arrivalsExpected += prediction.rate;
+          arrivalsModeled++;
+        }
+      }
+      return { stage, expected: arrivalsExpected, modeled: arrivalsModeled, eligible: eligible.length };
+    });
+    return {
+      active: people.length,
+      modeled,
+      feedbackModeled,
+      sourceModeled,
+      expectedAcceptances: modeled === people.length ? expected : null,
+      fillProbability: modeled === people.length && needed !== null ? groupedFillProbability([...groups.values()], needed) : null,
+      arrivals
+    };
+  };
+  return { add, estimate, project, yieldTo };
+}
+
+// src/productivity-dashboard/services/openReqPipelineEvidence.ts
+var PIPELINE_METRICS = [
+  { value: "current", label: "Current" },
+  { value: "stale", label: "Stale" },
+  { value: "recent", label: "Added in 7 days" }
+];
+var PIPELINE_DETAIL_METRICS = [...PIPELINE_METRICS, { value: "ever", label: "Ever reached" }];
+function transitionValue(stage) {
+  const transition = stage.transition;
+  const rate2 = transition?.resolved ? transition.observed / transition.resolved : transition?.projection && stage.current.length > 0 ? transition.projection.expected === null ? void 0 : transition.projection.expected / stage.current.length : transition?.expected?.rate;
+  return rate2 !== void 0 && Number.isFinite(rate2) && rate2 >= 0 && rate2 <= 1 ? rate2 : void 0;
+}
+function pipelineTransitionRate(stage) {
+  const transition = stage.transition;
+  const rate2 = transitionValue(stage);
+  return { label: rate2 === void 0 ? "\u2014" : rate2 > 0 && rate2 < 0.01 ? "<1%" : rate2 < 1 && rate2 > 0.99 ? ">99%" : `${Math.round(rate2 * 100)}%`, expected: !transition?.resolved && rate2 !== void 0 };
+}
+var twoDecimals = null;
+var TWO_DECIMALS = () => twoDecimals ??= new Intl.NumberFormat(void 0, { maximumFractionDigits: 2 });
+function pipelineTransitionOutlook(stage) {
+  const rate2 = transitionValue(stage);
+  const benchmark = stage.transition?.benchmark;
+  const comparable = benchmark && [benchmark.target, benchmark.minimum].every((value) => Number.isFinite(value) && value >= 0 && value <= 1) && benchmark.minimum <= benchmark.target;
+  const tone = rate2 === void 0 || !stage.transition?.resolved || !comparable ? "neutral" : rate2 >= benchmark.target ? "success" : rate2 >= benchmark.minimum ? "warning" : "danger";
+  const comparison2 = comparable ? `${Math.round(benchmark.target * 100)}% SLA target \xB7 ${Math.round(benchmark.minimum * 100)}% minimum${stage.transition?.resolved ? ` \xB7 ${tone === "success" ? "At or above target" : tone === "warning" ? "Below target" : "Below minimum"} (${stage.transition.observed}/${stage.transition.resolved} resolved)` : " \xB7 Historical estimate, not an actual result"}` : "No matching SLA target for this transition";
+  const expected = stage.transition?.projection ? stage.transition.projection.expected : rate2 === void 0 ? stage.current.length === 0 ? 0 : null : stage.current.length * rate2;
+  const label = expected === null ? "\u2014" : expected > 0 && expected < 0.01 ? "<0.01" : TWO_DECIMALS().format(expected);
+  return { tone, comparison: comparison2, expected, label };
+}
+function pipelineStageSignal(stages, index, assessGaps = true) {
+  const stage = stages[index];
+  if (!stage || stage.key === "Other" || !assessGaps) return { tone: "neutral" };
+  const covered = stages.slice(index + 1).find((later) => later.key !== "Other" && later.volume?.health.tone === "success");
+  if (covered) return { tone: "success", covered };
+  if (stage.current.length > 0 || index === 0 && stage.volume) return stage.volume ? { tone: stage.volume.health.tone, volume: stage.volume } : { tone: "neutral" };
+  const gap = shortfallFrom(stages, index);
+  if (!gap) return { tone: "neutral" };
+  for (let earlier = index - 1; earlier >= 0 && stages[earlier].current.length === 0 && stages[earlier].key !== "Other"; earlier--) {
+    if (earlier === 0 || shortfallFrom(stages, earlier)) return { tone: "neutral" };
+  }
+  return { tone: "danger", gap };
+}
+function shortfallFrom(stages, index) {
+  const stage = stages[index];
+  const from = index > 0 ? stages[index - 1] : void 0;
+  if (!stage || stage.key === "Other" || stage.current.length > 0 || !from || from.key === "Other" || from.transition?.destination !== stage.label) return null;
+  const expected = pipelineTransitionOutlook(from).expected;
+  return expected !== null && expected < 1 ? { from, expected } : null;
+}
+function peopleForGreen(p, needed) {
+  if (p === null || needed === null || !(p > 0) || p > 1 || !Number.isSafeInteger(needed) || needed <= 0) return null;
+  for (let n2 = Math.max(needed, Math.ceil(needed / p)); n2 <= 1e5; n2++) {
+    let below = 0;
+    let logTerm = n2 * Math.log1p(-p);
+    for (let k = 0; k < needed; k++) {
+      below += Math.exp(logTerm);
+      logTerm += Math.log(n2 - k) - Math.log(k + 1) + Math.log(p) - Math.log1p(-p);
+    }
+    if (1 - below >= 0.8) return n2;
+  }
+  return null;
+}
+var DAY = 864e5;
+var STAGE_RANK2 = new Map(PIPELINE_STAGES.map((stage, index) => [stage.key, index]));
+var rank = (stage) => STAGE_RANK2.get(stage) ?? -1;
+var LATER_STAGES = new Map(PIPELINE_STAGES.map((stage) => [stage.key, PIPELINE_STAGES.filter((other) => rank(other.key) > rank(stage.key))]));
+var TERMINAL_EVENTS = /* @__PURE__ */ new Set(["REJECTION_SENT" /* REJECTION_SENT */, "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */, "OFFER_DECLINED" /* OFFER_DECLINED */]);
+var STAGE_ENTRY_EVENTS = /* @__PURE__ */ new Set(["STAGE_CHANGE" /* STAGE_CHANGE */, "SCREEN_COMPLETED" /* SCREEN_COMPLETED */, "INTERVIEW_COMPLETED" /* INTERVIEW_COMPLETED */, "OFFER_EXTENDED" /* OFFER_EXTENDED */]);
+var POSITIVE_RECOMMENDATIONS = /* @__PURE__ */ new Set(["yes", "strong_yes", "definitely_yes"]);
+var RECOMMENDATIONS = /* @__PURE__ */ new Set([...POSITIVE_RECOMMENDATIONS, "no", "definitely_not", "definitely_no"]);
+var metadata = (event) => {
+  try {
+    const parsed = JSON.parse(event.metadata_json || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+var parseDate2 = (value) => {
+  if (typeof value !== "string") return null;
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
+};
+function buildOpenReqPipelineEvidence(requisitions, candidates, events, config, cutoff) {
+  const visibleStages = openReqStageVisibility(requisitions, candidates, events, config, cutoff).filter((stage) => stage.visible);
+  const workflow = visibleStages.filter((stage) => stage.key !== "Other");
+  const nextStage = (source) => workflow.find((stage) => rank(stage.key) > rank(source));
+  const canonicalCache = /* @__PURE__ */ new Map();
+  const canonical = (raw) => {
+    if (!raw) return "Other";
+    const cached = canonicalCache.get(raw);
+    if (cached) return cached;
+    const value = pipelineStage(raw, config);
+    canonicalCache.set(raw, value);
+    return value;
+  };
+  const cutoffTime = cutoff.getTime();
+  const steps = config.interviewSteps;
+  const reqById = new Map(requisitions.map((req) => [req.req_id, req]));
+  const byApplication = /* @__PURE__ */ new Map();
+  const eventIds = /* @__PURE__ */ new Set();
+  for (const event of events) {
+    if (eventIds.has(event.event_id) || !Number.isFinite(event.event_at?.getTime())) continue;
+    eventIds.add(event.event_id);
+    let byCandidate = byApplication.get(event.req_id);
+    if (!byCandidate) {
+      byCandidate = /* @__PURE__ */ new Map();
+      byApplication.set(event.req_id, byCandidate);
+    }
+    const bucket = byCandidate.get(event.candidate_id);
+    if (bucket) bucket.push(event);
+    else byCandidate.set(event.candidate_id, [event]);
+  }
+  const byReq = /* @__PURE__ */ new Map();
+  const seenApplications = /* @__PURE__ */ new Map();
+  const recentStart = cutoffTime - 7 * DAY;
+  const totals = /* @__PURE__ */ new Map();
+  const model = createProjectionModel(PIPELINE_STAGES.map((stage) => stage.key));
+  const transitions = /* @__PURE__ */ new Map();
+  const addOutcome = (cohort, stage, passed) => {
+    const stages = totals.get(cohort) || /* @__PURE__ */ new Map();
+    const count2 = stages.get(stage) || { passed: 0, total: 0 };
+    count2.total++;
+    if (passed) count2.passed++;
+    stages.set(stage, count2);
+    totals.set(cohort, stages);
+  };
+  const outcomeCohorts = /* @__PURE__ */ new Map();
+  const cohortsOf = (req) => {
+    let cohorts = outcomeCohorts.get(req.req_id);
+    if (!cohorts) {
+      const functionName = req.function;
+      const level2 = req.level;
+      cohorts = ["company", `req:${req.req_id}`, ...functionName ? [`function:${functionName}`] : [], ...functionName && level2 ? [`cohort:${JSON.stringify([functionName, level2])}`] : []];
+      outcomeCohorts.set(req.req_id, cohorts);
+    }
+    return cohorts;
+  };
+  const sources = /* @__PURE__ */ new Map();
+  const sourceOf = (candidate) => {
+    let source = sources.get(candidate);
+    if (source === void 0) {
+      source = getNormalizedSource(candidate);
+      sources.set(candidate, source);
+    }
+    return source;
+  };
+  const NO_EVENTS = [];
+  for (const candidate of candidates) {
+    const req = reqById.get(candidate.req_id);
+    if (!req) continue;
+    let seen = seenApplications.get(candidate.req_id);
+    if (!seen) {
+      seen = /* @__PURE__ */ new Set();
+      seenApplications.set(candidate.req_id, seen);
+    }
+    if (seen.has(candidate.candidate_id)) continue;
+    seen.add(candidate.candidate_id);
+    const reviewQueue = isReviewQueue(candidate.req_id, config);
+    const source = sourceOf(candidate);
+    const entries = byApplication.get(candidate.req_id)?.get(candidate.candidate_id) || NO_EVENTS;
+    const reached = /* @__PURE__ */ new Map();
+    const recentEntries = /* @__PURE__ */ new Set();
+    const add = (stage, date) => {
+      if (stage === "Other") return;
+      const previous = reached.get(stage);
+      const first = previous?.first && (!date || previous.first < date) ? previous.first : date;
+      reached.set(stage, { first, recent: !!first && first.getTime() > recentStart });
+    };
+    const offerAcceptedAt = validOperationalDate(candidate.offer_accepted_at, cutoff);
+    if (offerAcceptedAt) add("OFFER" /* OFFER */, null);
+    const acceptanceUndone = candidate.disposition === "Withdrawn" /* Withdrawn */ || candidate.disposition === "Rejected" /* Rejected */;
+    const acceptedAt2 = acceptanceUndone ? null : offerAcceptedAt;
+    const active = candidate.disposition === "Active" /* Active */ && !acceptedAt2;
+    const current = canonical(candidate.current_stage);
+    if (active) add(current, null);
+    const dates = [
+      ["APPLIED" /* APPLIED */, candidate.applied_at],
+      ["SCREEN" /* SCREEN */, candidate.stage_timestamps?.screen_at],
+      ["HM_SCREEN" /* HM_SCREEN */, candidate.stage_timestamps?.hm_screen_at],
+      ["ONSITE" /* ONSITE */, candidate.stage_timestamps?.onsite_at],
+      ["FINAL" /* FINAL */, candidate.stage_timestamps?.final_at],
+      ["OFFER" /* OFFER */, candidate.offer_extended_at]
+    ];
+    for (const [stage, date] of dates) {
+      const valid = validOperationalDate(date, cutoff);
+      if (valid) add(stage, valid);
+    }
+    let nextInterview = null;
+    let plannedStart = null;
+    let terminalEventTime = -Infinity;
+    let declinedEventTime = -Infinity;
+    let withdrewEventTime = -Infinity;
+    const scorecards = [];
+    for (const event of entries) {
+      if (event.event_type === "INTERVIEW_SCHEDULED" /* INTERVIEW_SCHEDULED */) {
+        if (isNoScorecardStepEvent(event, steps)) continue;
+        const status = metadata(event).status;
+        if (active && event.event_at > cutoff && rank(canonical(event.to_stage)) >= rank(current) && status !== "cancelled" && status !== "canceled" && !metadata(event).cancelled_at && (!nextInterview || event.event_at < nextInterview.at)) {
+          nextInterview = { at: event.event_at, stage: canonical(event.to_stage), eventId: event.event_id };
+        }
+        continue;
+      }
+      if (event.event_type === "FEEDBACK_SUBMITTED" /* FEEDBACK_SUBMITTED */) {
+        const value = metadata(event);
+        const recommendation = value.overall_recommendation;
+        if (RECOMMENDATIONS.has(String(recommendation)) && !isNoScorecardStepEvent(event, steps)) {
+          const stage = canonical(event.to_stage);
+          scorecards.push({ stage, stageRank: rank(stage), at: event.event_at.getTime(), key: `${stage}:${String(value.interviewer_id || event.actor_user_id || event.event_id)}`, positive: POSITIVE_RECOMMENDATIONS.has(String(recommendation)) });
+        }
+      }
+      if (!validOperationalDate(event.event_at, cutoff)) continue;
+      if (event.event_type === "STAGE_CHANGE" /* STAGE_CHANGE */ && event.from_stage && event.from_stage !== event.to_stage && event.event_at.getTime() > recentStart) recentEntries.add(canonical(event.to_stage));
+      if (event.event_type === "OFFER_DECLINED" /* OFFER_DECLINED */) declinedEventTime = Math.max(declinedEventTime, event.event_at.getTime());
+      if (event.event_type === "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */) withdrewEventTime = Math.max(withdrewEventTime, event.event_at.getTime());
+      if (TERMINAL_EVENTS.has(event.event_type)) terminalEventTime = Math.max(terminalEventTime, event.event_at.getTime());
+      if (STAGE_ENTRY_EVENTS.has(event.event_type)) add(canonical(event.to_stage), event.event_at);
+      if (acceptedAt2 && event.event_type === "OFFER_ACCEPTED" /* OFFER_ACCEPTED */ && event.event_at.getTime() === acceptedAt2.getTime()) plannedStart = parseDate2(metadata(event).planned_start_at);
+    }
+    if (acceptedAt2 && !plannedStart && candidate.planned_start_at && Number.isFinite(candidate.planned_start_at.getTime())) plannedStart = candidate.planned_start_at;
+    const entry = currentOperationalStageEntry(candidate, entries, cutoff);
+    if (active && entry) add(current, entry);
+    if (active && entry && entry.getTime() > recentStart) recentEntries.add(current);
+    for (const stage of recentEntries) {
+      const visit = reached.get(stage);
+      if (visit) visit.recent = true;
+    }
+    const observed = reached.get(current)?.first;
+    const offerSent2 = validOperationalDate(candidate.offer_extended_at, cutoff);
+    const journey = {
+      candidate,
+      current,
+      active,
+      reached,
+      ageDays: entry ? calendarDays(cutoff, entry) : null,
+      stageEnteredAt: entry ?? null,
+      observedAgeDays: observed ? calendarDays(cutoff, observed) : null,
+      offerAgeDays: offerSent2 ? calendarDays(cutoff, offerSent2) : null,
+      nextInterview,
+      acceptedAt: acceptedAt2,
+      plannedStart,
+      outcomes: /* @__PURE__ */ new Map()
+    };
+    const companyClosed = candidate.disposition === "Rejected" /* Rejected */ || candidate.disposition === "Transferred" /* Transferred */;
+    journey.declinedAt = companyClosed ? null : validOperationalDate(candidate.offer_declined_at, cutoff) || (Number.isFinite(declinedEventTime) ? new Date(declinedEventTime) : null);
+    journey.withdrewAt = companyClosed || journey.declinedAt ? null : validOperationalDate(candidate.withdrawn_at, cutoff) || (Number.isFinite(withdrewEventTime) ? new Date(withdrewEventTime) : null);
+    const terminal = validOperationalDate(candidate.rejected_at, cutoff) || validOperationalDate(candidate.withdrawn_at, cutoff) || validOperationalDate(candidate.offer_declined_at, cutoff) || (Number.isFinite(terminalEventTime) ? new Date(terminalEventTime) : null);
+    const reviewersBefore = (stage, before) => {
+      if (!scorecards.length) return [];
+      const beforeTime = before.getTime();
+      const stageRank = rank(stage);
+      const reviewers = /* @__PURE__ */ new Map();
+      for (const card of scorecards) {
+        if (card.at >= beforeTime || card.at > cutoffTime || card.stageRank < 0 || card.stageRank > stageRank) continue;
+        if ((reviewers.get(card.key)?.at || 0) < card.at) reviewers.set(card.key, { at: card.at, positive: card.positive });
+      }
+      return [...reviewers.values()];
+    };
+    const feedbackBefore = (stage, before) => {
+      const values = reviewersBefore(stage, before);
+      return !values.length ? "none" : values.every((value) => value.positive) ? "positive" : values.every((value) => !value.positive) ? "negative" : "mixed";
+    };
+    const reviewersNow = reviewersBefore(current, new Date(cutoffTime + 1));
+    journey.feedback = !reviewersNow.length ? "none" : reviewersNow.every((value) => value.positive) ? "positive" : reviewersNow.every((value) => !value.positive) ? "negative" : "mixed";
+    const reviewersAll = reviewersBefore("OFFER" /* OFFER */, new Date(cutoffTime + 1));
+    journey.votes = { yes: reviewersAll.filter((value) => value.positive).length, no: reviewersAll.filter((value) => !value.positive).length };
+    const outcomeAt = acceptedAt2 || (!active ? terminal : null);
+    if (outcomeAt && !reviewQueue) for (const [stage, visit] of reached) {
+      if (!visit.first || visit.first > outcomeAt) continue;
+      const later = [...reached].filter(([destination, entry2]) => rank(destination) > rank(stage) && entry2.first && entry2.first >= visit.first && entry2.first <= outcomeAt);
+      const exit = later.reduce((earliest, [, entry2]) => entry2.first < earliest ? entry2.first : earliest, outcomeAt);
+      const feedback = feedbackBefore(stage, exit);
+      model.add(req, stage, "accepted", feedback, !!acceptedAt2, source);
+      for (const destination of LATER_STAGES.get(stage) || []) model.add(req, stage, destination.key, feedback, !!acceptedAt2 || later.some(([reachedStage]) => rank(reachedStage) >= rank(destination.key)), source);
+    }
+    const kept = req.status === "Open" /* Open */ || req.status === "OnHold" /* OnHold */;
+    for (const [stage, visit] of reached) {
+      if (!visit.first) continue;
+      const destination = nextStage(stage)?.key;
+      const progressed = [...reached].some(([other, entry2]) => rank(other) > rank(stage) && entry2.first && entry2.first >= visit.first);
+      const acceptedAfter2 = !!acceptedAt2 && acceptedAt2 >= visit.first;
+      const furthest = ![...reached].some(([other, entry2]) => rank(other) > rank(stage) && entry2.first);
+      const knownExit = !progressed && !acceptedAfter2 && furthest && hasLeftPipeline(candidate);
+      if (!progressed && !acceptedAfter2 && !knownExit && (!terminal || terminal < visit.first || active)) continue;
+      const reachedNext = !!destination && !!reached.get(destination)?.first && reached.get(destination).first >= visit.first;
+      const passed = destination ? reachedNext || progressed || acceptedAfter2 : !!acceptedAt2;
+      if (kept) (journey.transitionOutcomes ??= /* @__PURE__ */ new Map()).set(stage, reachedNext || !destination && passed ? "reached" : progressed || acceptedAfter2 ? "skipped" : "exited");
+      const own = transitions.get(candidate.req_id) || /* @__PURE__ */ new Map();
+      const count2 = own.get(stage) || { passed: 0, total: 0 };
+      count2.total++;
+      if (passed) count2.passed++;
+      own.set(stage, count2);
+      transitions.set(candidate.req_id, own);
+    }
+    for (const [stage, visit] of reached) {
+      if (!visit.first) continue;
+      const passed = !!acceptedAt2 && acceptedAt2 >= visit.first || [...reached].some(([other, destination]) => rank(other) > rank(stage) && !!destination.first && destination.first >= visit.first);
+      if (!passed && (!terminal || terminal < visit.first)) continue;
+      journey.outcomes.set(stage, passed);
+      if (reviewQueue) continue;
+      for (const cohort of cohortsOf(req)) addOutcome(cohort, stage, passed);
+    }
+    if (req.status === "Open" /* Open */ || req.status === "OnHold" /* OnHold */) {
+      const bucket = byReq.get(candidate.req_id);
+      if (bucket) bucket.push(journey);
+      else byReq.set(candidate.req_id, [journey]);
+    }
+  }
+  const baseline = buildOperationalStageBaselines(hiringRequisitions(requisitions, config), events, cutoff);
+  const ratio = openReqThresholds(config.openReqThresholds).stageAgeRatio;
+  const cache = /* @__PURE__ */ new Map();
+  const evidenceFor = (row) => {
+    const reviewQueue = isReviewQueue(row.req.req_id, config);
+    const cached = cache.get(row.req.req_id);
+    if (cached) return cached;
+    const journeys = [...byReq.get(row.req.req_id) || []].sort((first, second) => (second.ageDays ?? second.observedAgeDays ?? -1) - (first.ageDays ?? first.observedAgeDays ?? -1) || first.candidate.candidate_id.localeCompare(second.candidate.candidate_id));
+    const stages = [...PIPELINE_STAGES, { key: "Other", label: "Unmapped" }].map((stage) => {
+      const current = journeys.filter((journey) => journey.active && journey.current === stage.key);
+      if (!reviewQueue) for (const journey of current) {
+        const found = baseline(row.req, journey.candidate.current_stage);
+        journey.stageBaseline = found ? { medianDays: found.medianDays, sampleSize: found.sampleSize, cohort: found.cohort } : null;
+        if (stage.key !== "Other" && rank(stage.key) < rank("OFFER" /* OFFER */)) journey.offerChance = model.estimate(row.req, stage.key, "OFFER" /* OFFER */, journey.feedback || "none", sourceOf(journey.candidate));
+      }
+      const ever = journeys.filter((journey) => journey.reached.has(stage.key));
+      const assessed = reviewQueue ? [] : current.filter((journey) => journey.ageDays !== null && (baseline(row.req, journey.candidate.current_stage)?.medianDays || 0) > 0);
+      const resolved = journeys.filter((journey) => journey.outcomes.has(stage.key));
+      const own = totals.get(`req:${row.req.req_id}`)?.get(stage.key);
+      const destination = nextStage(stage.key);
+      const benchmark = stage.key === "ONSITE" /* ONSITE */ || destination?.key !== PIPELINE_STAGES[rank(stage.key) + 1]?.key ? void 0 : config.pipelineBenchmarks?.stages.find((item) => item.stage === stage.key);
+      let expected = null;
+      const matchedCohort = row.req.function && row.req.level ? `cohort:${JSON.stringify([row.req.function, row.req.level])}` : null;
+      for (const cohort of [...matchedCohort ? [matchedCohort] : [], ...row.req.function ? [`function:${row.req.function}`] : [], "company"]) {
+        const count2 = totals.get(cohort)?.get(stage.key);
+        const total = (count2?.total || 0) - (own?.total || 0);
+        if (total >= 30) {
+          expected = { rate: ((count2?.passed || 0) - (own?.passed || 0)) / total, sample: total, cohort: cohort === "company" ? "Company history" : cohort === matchedCohort ? `${row.req.function} \xB7 ${row.req.level} history` : `${row.req.function} history` };
+          break;
+        }
+      }
+      let volume;
+      if (!reviewQueue && stage.key !== "Other" && (current.length > 0 || stage.key === PIPELINE_STAGES[0].key)) {
+        const projection = model.project(row.req, current.map((journey) => ({ current: journey.current, feedback: journey.feedback || "none", source: sourceOf(journey.candidate) })), row.remaining);
+        const perPerson = current.length > 0 ? projection.expectedAcceptances === null ? null : projection.expectedAcceptances / current.length : model.project(row.req, [{ current: stage.key, feedback: "none" }], row.remaining).expectedAcceptances;
+        volume = { projection, health: openReqPipelineHealth(projection, row.remaining, row.condition === "Paused"), needed: row.remaining, perPerson, greenAt: peopleForGreen(perPerson, row.remaining) };
+      }
+      return {
+        ...stage,
+        volume,
+        current,
+        ever,
+        recent: ever.filter((journey) => journey.reached.get(stage.key)?.recent),
+        assessed: assessed.length,
+        stale: row.condition === "Paused" ? [] : assessed.filter((journey) => !journey.nextInterview && journey.ageDays > baseline(row.req, journey.candidate.current_stage).medianDays * ratio),
+        scheduled: current.filter((journey) => journey.nextInterview).length,
+        resolved,
+        passed: resolved.filter((journey) => journey.outcomes.get(stage.key)).length,
+        expected: reviewQueue ? null : expected,
+        transition: reviewQueue || stage.key === "Other" ? void 0 : {
+          destination: destination?.label || "Accepted",
+          observed: transitions.get(row.req.req_id)?.get(stage.key)?.passed || 0,
+          resolved: transitions.get(row.req.req_id)?.get(stage.key)?.total || 0,
+          expected: model.estimate(row.req, stage.key, destination?.key || "accepted"),
+          benchmark: benchmark ? { target: benchmark.targetPassRate, minimum: benchmark.minPassRate } : null,
+          projection: model.yieldTo(row.req, current.map((journey) => ({ current: journey.current, feedback: journey.feedback || "none", source: sourceOf(journey.candidate) })), destination?.key || "accepted")
+        }
+      };
+    });
+    const startPriority = (journey) => journey.plannedStart ? journey.plannedStart > cutoff ? 0 : 2 : 1;
+    const accepted = journeys.filter((journey) => journey.acceptedAt).sort((first, second) => startPriority(first) - startPriority(second) || (first.plannedStart && second.plannedStart ? first.plannedStart.getTime() - second.plannedStart.getTime() : second.acceptedAt.getTime() - first.acceptedAt.getTime()));
+    const result = {
+      reqId: row.req.req_id,
+      staleRatio: ratio,
+      stages,
+      visibleStageKeys: visibleStages.map((stage) => stage.key),
+      accepted,
+      declined: journeys.filter((journey) => journey.declinedAt),
+      withdrew: journeys.filter((journey) => journey.withdrewAt),
+      upcomingStarts: accepted.filter((journey) => journey.plannedStart && journey.plannedStart > cutoff),
+      projection: reviewQueue ? void 0 : model.project(row.req, journeys.filter((journey) => journey.active).map((journey) => ({ current: journey.current, feedback: journey.feedback || "none", source: sourceOf(journey.candidate) })), row.remaining)
+    };
+    cache.set(row.req.req_id, result);
+    return result;
+  };
+  return Object.assign(evidenceFor, { visibleStages });
+}
+var STAGE_LABEL2 = new Map(PIPELINE_STAGES.map((stage) => [stage.key, stage.label]));
+
+// src/productivity-dashboard/services/openReqBuild.ts
+function buildOpenReqStatusInventory(rows, config, cutoff) {
+  const hiringReqs = hiringRequisitions(rows.requisitions, config);
+  return addStageAgeSignals(
+    buildOpenReqInventory(rows.requisitions, rows.candidates, rows.events, config, cutoff),
+    () => buildOperationalStageBaselines(hiringReqs, rows.events, cutoff),
+    openReqThresholds(config.openReqThresholds).stageAgeRatio,
+    { events: rows.events, cutoff }
+  );
+}
+function buildOpenReqStatus(rows, config, cutoff) {
+  return {
+    inventory: buildOpenReqStatusInventory(rows, config, cutoff),
+    pipelineEvidence: buildOpenReqPipelineEvidence(rows.requisitions, rows.candidates, rows.events, config, cutoff)
+  };
+}
+
+// src/productivity-dashboard/services/askAttentionRoles.ts
+function leadFirst(row) {
+  const lead = openReqLeadSignal(row);
+  const operational = row.signals.filter(isOperationalSignal);
+  return lead ? [lead, ...operational.filter((signal) => signal !== lead)] : operational;
+}
+function roleFact(role) {
+  const { row } = role;
+  return {
+    req_id: row.req.req_id,
+    req_title: redactReqTitle(row.req.req_title || row.req.req_id),
+    // The findings that make a role need attention: the one its next step on
+    // Open Req Status leads with first (openReqLeadSignal), then the rest in the row's order.
+    signals: leadFirst(row).map((signal) => ({ id: signal.id, title: signal.title, count: signal.count })),
+    business_days_without_movement: row.movementBusinessDays,
+    waiting: role.waiting.length
+  };
+}
+function attentionRolesSection(brief) {
+  const attention = attentionRoles(brief.roles);
+  return {
+    available: true,
+    open_roles: brief.roles.length,
+    count: attention.length,
+    top: attention.slice(0, BRIEF_LIST_TOP).map(roleFact)
+  };
+}
+function attentionRolesFromRows(rows, now) {
+  const build = buildOpenReqStatus(rows, rows.config, now);
+  const brief = buildPhoneBrief({
+    rows: build.inventory,
+    evidenceFor: build.pipelineEvidence,
+    config: rows.config,
+    requisitions: rows.requisitions,
+    users: rows.users,
+    owedScorecards: null
+  });
+  return attentionRolesSection(brief);
 }
 
 // src/productivity-dashboard/services/memberAccessRules.ts
@@ -8233,7 +9599,8 @@ var PACK_SECTION_PAGES = {
   hiring_manager_ownership: ["diagnose:hiring-managers"],
   bottlenecks: ["diagnose:bottlenecks"],
   outreach: ["diagnose:sourcers"],
-  blueprint: ["plan:hiring-blueprint"]
+  blueprint: ["plan:hiring-blueprint"],
+  attention_roles: ["tab:open-req-status"]
 };
 var INTENT_PAGES = {
   whats_on_fire: ["group:command-center"],
@@ -8290,11 +9657,6 @@ That answer comes from ${where}, which an admin in your organization has not giv
     deep_links: [],
     suggested_questions: []
   };
-}
-
-// src/productivity-dashboard/components/v2/format.ts
-function formatDateRange(start, end) {
-  return `${format(start, isSameYear(start, end) ? "MMM d" : "MMM d, yyyy")} \u2013 ${format(end, "MMM d, yyyy")}`;
 }
 
 // src/productivity-dashboard/services/blueprint/blueprintQuestion.ts
@@ -8396,9 +9758,9 @@ function parseHires(text) {
     const before = lower.slice(0, match2.index ?? 0);
     if (/\b(?:level|lvl|grade|band|ic|l|p)\s?$/.test(before)) continue;
     const token = match2[1];
-    const n = /^\d+$/.test(token) ? Number(token) : NUMBER_WORDS[token];
-    if (!Number.isFinite(n) || n < 1) continue;
-    return n > QUESTION_MAX_HIRES ? { hires: QUESTION_MAX_HIRES, capped: true } : { hires: n, capped: false };
+    const n2 = /^\d+$/.test(token) ? Number(token) : NUMBER_WORDS[token];
+    if (!Number.isFinite(n2) || n2 < 1) continue;
+    return n2 > QUESTION_MAX_HIRES ? { hires: QUESTION_MAX_HIRES, capped: true } : { hires: n2, capped: false };
   }
   return { hires: 1, capped: false };
 }
@@ -8416,36 +9778,6 @@ function parseBlueprintQuestion(question, known) {
   const level2 = fn ? matchLevel(rest, known.levelsOf(fn)) : null;
   const { hires, capped } = parseHires(rest);
   return { hires, hiresCapped: capped, confidence, target: when.target, unreadTime: when.unreadTime, function: fn, level: level2 };
-}
-
-// src/productivity-dashboard/services/requisitionPurpose.ts
-function isReviewQueue(reqId, config) {
-  return Object.prototype.hasOwnProperty.call(config.requisitionPurposes || {}, reqId) && config.requisitionPurposes?.[reqId] === "review_queue";
-}
-function hiringRequisitions(requisitions, config) {
-  return requisitions.filter((req) => !isReviewQueue(req.req_id, config));
-}
-function reviewQueueIds(config) {
-  const purposes = config?.requisitionPurposes;
-  if (!purposes) return [];
-  return Object.keys(purposes).filter((reqId) => purposes[reqId] === "review_queue").sort();
-}
-function withoutReviewQueues(store, queueIds) {
-  if (queueIds.length === 0) return store;
-  const queues = new Set(queueIds);
-  const requisitions = store.requisitions.some((req) => queues.has(req.req_id)) ? store.requisitions.filter((req) => !queues.has(req.req_id)) : store.requisitions;
-  const dropped = /* @__PURE__ */ new Set();
-  const kept = /* @__PURE__ */ new Set();
-  for (const c of store.candidates) (queues.has(c.req_id) ? dropped : kept).add(c.candidate_id);
-  const candidates = dropped.size > 0 ? store.candidates.filter((c) => !queues.has(c.req_id)) : store.candidates;
-  kept.forEach((id) => dropped.delete(id));
-  const onQueue = (e) => e.req_id ? queues.has(e.req_id) : e.candidate_id != null && dropped.has(e.candidate_id);
-  const events = store.events.some(onQueue) ? store.events.filter((e) => !onQueue(e)) : store.events;
-  const snapshotEvents = store.snapshotEvents?.some(onQueue) ? store.snapshotEvents.filter((e) => !onQueue(e)) : store.snapshotEvents;
-  if (requisitions === store.requisitions && candidates === store.candidates && events === store.events && snapshotEvents === store.snapshotEvents) {
-    return store;
-  }
-  return { ...store, requisitions, candidates, events, ...store.snapshotEvents ? { snapshotEvents } : {} };
 }
 
 // src/productivity-dashboard/services/blueprint/hireIndex.ts
@@ -8891,7 +10223,7 @@ function summaryFromSection(section, choice, at) {
 }
 var pct2 = (v) => `${Math.round(v * 100)}%`;
 var dayText = (d) => d ? formatDay(parseDay(d)) : "\u2013";
-var plural2 = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+var plural2 = (n2, one, many = `${one}s`) => `${n2} ${n2 === 1 ? one : many}`;
 function rolesLine(functions, max = 6) {
   const shown = functions.slice(0, max).map((f) => f.levels.length ? `${f.function} (${f.levels.slice(0, 4).join(", ")}${f.levels.length > 4 ? ", ..." : ""})` : f.function);
   return `${shown.join("; ")}${functions.length > max ? `; and ${functions.length - max} more` : ""}`;
@@ -9019,7 +10351,8 @@ function actionQueueLoaded(fp) {
   const actions = fp.actions;
   if (isUnavailable(actions)) return false;
   const summary = fp.control_tower?.action_summary;
-  if (!summary) return false;
+  if (!summary || summary.available === false) return false;
+  if (actions?.available === true) return true;
   return summary.total_open > 0 || (actions?.top_p0?.length ?? 0) > 0 || (actions?.top_p1?.length ?? 0) > 0;
 }
 function formatMetric(value, unit) {
@@ -9109,38 +10442,122 @@ function calculateKeywordScore(query, keywords) {
   }
   return matches / keywords.length;
 }
+var MOST_BREACHED_COUNT_PATH = "bottlenecks.summary.most_breached_stage.breach_count";
+function mostBreachedStage(b) {
+  const most = b.summary?.most_breached_stage;
+  if (most) return { byCount: true, ...most, ranked: (b.top_stages ?? []).find((s) => s.stage === most.stage) ?? null };
+  const first = b.top_stages?.[0];
+  return first ? { byCount: false, ranked: first } : null;
+}
+function attentionRolesOf(fp) {
+  const section = fp.attention_roles;
+  if (!section || fp.meta?.access?.closed_sections?.includes("attention_roles")) return null;
+  return section;
+}
+var plural3 = (n2, word) => `${n2} ${word}${n2 === 1 ? "" : "s"}`;
 var whatsOnFireHandler = {
   intent_id: "whats_on_fire",
   patterns: [
     /what('s| is) on fire/i,
     /\b(urgent|critical|burning|emergency)\b/i,
-    /\bneeds? (urgent )?attention\b/i
+    /\bneeds? (urgent )?attention\b/i,
+    // "What should I focus on" leads with the same roles (owner decision 2026-12-21: one "needs attention" list).
+    /\b(what|where) should (i|we) focus\b/i
   ],
   keywords: ["fire", "urgent", "critical", "burning", "emergency"],
   fact_keys_used: [
+    "attention_roles",
     "actions.top_p0",
     "control_tower.risk_summary.by_type.zombie",
-    "control_tower.kpis.stalled_reqs"
+    "control_tower.kpis.stalled_reqs",
+    "bottlenecks.summary.total_breaches",
+    "bottlenecks.summary.most_breached_stage",
+    "bottlenecks.top_stages"
   ],
   handler: (fp) => {
     const p0Actions = fp.actions.top_p0;
     const zombieCount = fp.control_tower.risk_summary.by_type.zombie || 0;
     const stalledCount = fp.control_tower.kpis.stalled_reqs.value || 0;
-    let md = `## What's on fire
+    const bottlenecks = fp.bottlenecks?.available ? fp.bottlenecks : null;
+    const breachCount = bottlenecks?.summary.total_breaches ?? 0;
+    const roles = attentionRolesOf(fp);
+    const rolesPending = roles?.pending === true;
+    const roleCount = roles?.available ? roles.count : 0;
+    const rolesLink = buildDeepLink("View roles needing attention", "open-req-status", fp, { view: "attention" });
+    let md = roles ? `## What needs attention
+
+` : `## What's on fire
 
 `;
-    if (p0Actions.length === 0 && zombieCount === 0 && stalledCount === 0) {
-      md += `**Good news!** Nothing critical requires immediate attention.
+    if (p0Actions.length === 0 && zombieCount === 0 && stalledCount === 0 && breachCount === 0 && roleCount === 0) {
+      const notYet = [
+        fp.bottlenecks?.pending ? "Stage times are still being measured, so waits past SLA are not counted yet." : null,
+        rolesPending ? "Roles needing attention are still being worked out." : null
+      ].filter(Boolean);
+      if (notYet.length > 0) {
+        md += `No critical actions, zombie or stalled reqs. ${notYet.join(" ")} Ask again in a moment.
 `;
+      } else {
+        md += `**Good news!** Nothing critical requires immediate attention.
+`;
+        if (roles?.available) md += `
+No open role needs attention by the open-role rules.
+`;
+      }
       return {
         answer_markdown: md,
         citations: [],
-        deep_links: [buildDeepLink("Open Command Center", "control-tower", fp)],
+        deep_links: [buildDeepLink("Open Command Center", "control-tower", fp), ...roles?.available ? [rolesLink] : []],
         suggested_questions: ["Show me risks", "What should I work on?"]
       };
     }
     const citations = [];
     let citationIndex = 1;
+    if (roles?.available && roles.count > 0) {
+      md += `### Roles needing attention
+
+`;
+      md += `${roles.count} [${citationIndex}] of ${plural3(roles.open_roles, "open role")} [${citationIndex + 1}] need attention by the open-role rules.
+
+`;
+      citations.push(
+        { ref: `[${citationIndex}]`, key_path: "attention_roles.count", label: "Open roles needing attention", value: roles.count },
+        { ref: `[${citationIndex + 1}]`, key_path: "attention_roles.open_roles", label: "Open roles", value: roles.open_roles }
+      );
+      citationIndex += 2;
+      roles.top.forEach((role, i) => {
+        const signal = role.signals[0];
+        let line = `${i + 1}. **${role.req_title}**`;
+        if (signal) {
+          line += ` - ${signal.title}`;
+          if (signal.count !== null) {
+            line += `, ${plural3(signal.count, "application")} [${citationIndex}]`;
+            citations.push({
+              ref: `[${citationIndex}]`,
+              key_path: `attention_roles.top[${i}].signals[0].count`,
+              label: `${role.req_title} \xB7 ${signal.title}`,
+              value: signal.count
+            });
+            citationIndex++;
+          }
+        }
+        md += `${line}
+`;
+      });
+      if (roles.count > roles.top.length) md += `
+The rest are on Open Req Status.
+`;
+      md += `
+`;
+    } else if (rolesPending) {
+      md += `Roles needing attention are still being worked out.
+
+`;
+    } else if (roles?.available) {
+      md += `No open role needs attention by the open-role rules.
+
+`;
+    }
     if (p0Actions.length > 0) {
       md += `### Critical Actions (${p0Actions.length})
 
@@ -9183,14 +10600,55 @@ var whatsOnFireHandler = {
           label: "Stalled Reqs",
           value: stalledCount
         });
+        citationIndex++;
+      }
+      md += `
+`;
+    }
+    if (bottlenecks && breachCount > 0) {
+      md += `### SLA breaches
+
+`;
+      md += `- ${breachCount} time${breachCount === 1 ? "" : "s"} a candidate waited in a stage past its SLA [${citationIndex}]
+`;
+      citations.push({
+        ref: `[${citationIndex}]`,
+        key_path: "bottlenecks.summary.total_breaches",
+        label: "Waits past a stage SLA",
+        value: breachCount
+      });
+      citationIndex++;
+      const worst = mostBreachedStage(bottlenecks);
+      if (worst && worst.byCount) {
+        const median6 = worst.ranked ? ` (median wait ${worst.ranked.median_hours.toFixed(0)}h)` : "";
+        md += `- Most waits past SLA: ${worst.display_name}, ${worst.breach_count} [${citationIndex}] past its ${worst.sla_hours}h SLA${median6}
+`;
+        citations.push({
+          ref: `[${citationIndex}]`,
+          key_path: MOST_BREACHED_COUNT_PATH,
+          label: `${worst.display_name} waits past SLA`,
+          value: worst.breach_count
+        });
+      } else if (worst) {
+        const stage = worst.ranked;
+        md += `- Ranked first on the Bottlenecks page: ${stage.display_name}, median wait ${stage.median_hours.toFixed(0)}h [${citationIndex}] against a ${stage.sla_hours}h SLA
+`;
+        citations.push({
+          ref: `[${citationIndex}]`,
+          key_path: "bottlenecks.top_stages[0].median_hours",
+          label: `${stage.display_name} median hours`,
+          value: stage.median_hours
+        });
       }
     }
     return {
       answer_markdown: md,
       citations: numberRepeatedLabels(citations),
       deep_links: [
+        ...roleCount > 0 ? [rolesLink] : [],
         buildDeepLink("View all actions", "control-tower", fp, { view: "actions" }),
-        buildDeepLink("View stalled reqs", "control-tower", fp, { filter: "stalled" })
+        buildDeepLink("View stalled reqs", "control-tower", fp, { filter: "stalled" }),
+        ...bottlenecks && breachCount > 0 ? [buildDeepLink("View Bottlenecks & SLAs", "bottlenecks", fp)] : []
       ],
       suggested_questions: [
         "Why is time to offer high?",
@@ -9341,6 +10799,28 @@ var topActionsHandler = {
 ${unavailableReason(actions, "The action queue is not loaded in this data snapshot, so I cannot tell you how many actions are open.")}
 `,
         citations,
+        deep_links: [
+          buildDeepLink("View all actions", "control-tower", fp, { view: "actions" })
+        ],
+        suggested_questions: [
+          "What's on fire?",
+          "Show me stalled reqs",
+          "What are my top risks?"
+        ]
+      };
+    }
+    if (summary.total_open === 0) {
+      return {
+        answer_markdown: `## Top Actions
+
+There are no open actions in this scope [1].
+`,
+        citations: [{
+          ref: "[1]",
+          key_path: "control_tower.action_summary.total_open",
+          label: "Total Open Actions",
+          value: summary.total_open
+        }],
         deep_links: [
           buildDeepLink("View all actions", "control-tower", fp, { view: "actions" })
         ],
@@ -9519,20 +10999,23 @@ _Excluded from calculation: ${explain.exclusions.join(", ")}_
     };
   }
 };
+var HM_RANKING_QUESTION = /\b(which|who|slowest|rank|ranking|each|per)\b/i;
 var whyHMLatencyHandler = {
   intent_id: "why_hm_latency",
   patterns: [
     /\b(hm|hiring manager) (latency|delay)/i,
     /manager.*(delays?|slow|waiting)/i,
-    /feedback.*(time|delay|waiting)/i
+    /feedback.*(time|delay|waiting)/i,
+    /\bslow(est|er)?\b[^?]*\b(hiring managers?|hms?)\b/i
   ],
   keywords: ["hm latency", "manager delays", "feedback time", "hiring manager"],
   fact_keys_used: [
     "explain.hm_latency",
     "control_tower.kpis.hm_latency",
-    "actions.by_owner_type.hiring_manager"
+    "actions.by_owner_type.hiring_manager",
+    "hiring_manager_ownership.open_reqs_by_hm"
   ],
-  handler: (fp) => {
+  handler: (fp, query) => {
     const explain = fp.explain.hm_latency;
     const kpi = fp.control_tower.kpis.hm_latency;
     const hmActions = fp.actions?.by_owner_type?.hiring_manager ?? 0;
@@ -9570,6 +11053,36 @@ var whyHMLatencyHandler = {
 `;
     } else {
       md += `No hiring manager feedback was timestamped in this window, so there is no average response time to report (n=${kpi.n}).
+
+`;
+    }
+    const ownership = fp.hiring_manager_ownership;
+    const ranked = (ownership?.available ? ownership.open_reqs_by_hm : []).map((hm, index) => ({ hm, index })).filter((row) => typeof row.hm.avg_hm_latency === "number").sort((a, b) => b.hm.avg_hm_latency - a.hm.avg_hm_latency);
+    if (query && HM_RANKING_QUESTION.test(query) && ranked.length > 0) {
+      const slowest = ranked[0].hm.avg_hm_latency;
+      const tied = ranked.filter((r) => r.hm.avg_hm_latency === slowest);
+      const ref = citations.length + 1;
+      md += `### Slowest to give feedback
+
+`;
+      md += `**${tied.map((r) => r.hm.hm_label).join(", ")}** ${tied.length === 1 ? "is" : "are"} slowest, at ${slowest.toFixed(2)} days on average [${ref}]
+
+`;
+      citations.push({
+        ref: `[${ref}]`,
+        key_path: `hiring_manager_ownership.open_reqs_by_hm[${tied[0].index}].avg_hm_latency`,
+        label: `${tied[0].hm.hm_label} average feedback time`,
+        value: slowest
+      });
+      md += `| Hiring manager | Avg feedback time | Open reqs |
+|---|---|---|
+`;
+      ranked.slice(0, 10).forEach((r) => {
+        md += `| ${r.hm.hm_label} | ${r.hm.avg_hm_latency.toFixed(2)}d | ${r.hm.open_req_count} |
+`;
+      });
+      md += `
+_Hiring managers with open reqs._
 
 `;
     }
@@ -9717,26 +11230,34 @@ var stalledReqsHandler = {
     };
   }
 };
+var OPEN_REQ_COUNT_QUESTION = /\b(how many|number of|count of|total) open (reqs?|requisitions?|roles|positions|jobs)\b/i;
 var forecastGapHandler = {
   intent_id: "forecast_gap",
   patterns: [
     /\b(forecast|prediction|pipeline gap)\b/i,
     /will we (hit|meet|make).*(goal|target)/i,
-    /hiring (forecast|prediction)/i
+    /hiring (forecast|prediction)/i,
+    // The count of open reqs is this answer's first number (forecast.open_reqs).
+    OPEN_REQ_COUNT_QUESTION
   ],
   keywords: ["forecast", "will we hit goal", "pipeline gap", "prediction"],
   fact_keys_used: [
     "forecast"
   ],
-  handler: (fp) => {
+  handler: (fp, query) => {
     const forecast = fp.forecast;
-    let md = `## Hiring Forecast
+    const citations = [];
+    const countAsked = !!query && OPEN_REQ_COUNT_QUESTION.test(query);
+    let md = countAsked ? `## Open reqs
+
+**${forecast.open_reqs} open req${forecast.open_reqs === 1 ? "" : "s"}** [1]
+
+` : `## Hiring Forecast
 
 `;
-    const citations = [];
     md += `### Pipeline Summary
 `;
-    md += `- **Open Reqs:** ${forecast.open_reqs} [1]
+    if (!countAsked) md += `- **Open Reqs:** ${forecast.open_reqs} [1]
 `;
     citations.push({
       ref: "[1]",
@@ -9952,7 +11473,7 @@ var OUTREACH_COMPANY_QUESTION = /\b(compan(y|ies)|employers?|employees)\b/i;
 function outreachWeekLabel(weekStart) {
   return (/* @__PURE__ */ new Date(`${weekStart}T00:00:00Z`)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
-var count = (n) => n.toLocaleString("en-US");
+var count = (n2) => n2.toLocaleString("en-US");
 var outreachSummaryHandler = {
   intent_id: "outreach_summary",
   patterns: [
@@ -10726,18 +12247,36 @@ _${hmOwnership.confidence} confidence based on ${hmOwnership.n} hiring managers 
 var bottleneckAnalysisHandler = {
   intent_id: "bottleneck_analysis",
   patterns: [
-    /\b(bottleneck|sla|breach)\b/i,
+    // Plurals too: the help list itself suggests "Bottlenecks".
+    /\b(bottlenecks?|sla|breach(es)?)\b/i,
     /where.*(time|slow)/i,
     /why.*(slow|delay)/i,
     /stage.*(delay|breach|slow)/i
   ],
   keywords: ["bottleneck", "sla", "breach", "slow", "delay", "time going", "stage time"],
   fact_keys_used: [
-    "bottlenecks"
+    "bottlenecks",
+    "velocity.bottleneck_stage",
+    "velocity.funnel"
   ],
   handler: (fp) => {
     const bottlenecks = fp.bottlenecks;
     const citations = [];
+    const passThroughLine = (ref) => {
+      const stage = fp.velocity?.bottleneck_stage;
+      const index = stage ? (fp.velocity.funnel ?? []).findIndex((f) => f.stage === stage) : -1;
+      const step2 = index >= 0 ? fp.velocity.funnel[index] : null;
+      if (!stage || !step2 || step2.conversion_rate === null) return "";
+      const name = (bottlenecks.top_stages ?? []).find((t) => t.stage === stage)?.display_name ?? DEFAULT_SLA_POLICIES.find((p) => p.stage_key === stage)?.display_name ?? stage;
+      citations.push({
+        ref: `[${ref}]`,
+        key_path: `velocity.funnel[${index}].conversion_rate`,
+        label: `${name} pass-through`,
+        value: step2.conversion_rate
+      });
+      return `- **By pass-through:** ${name} moves on the smallest share of the candidates who reach it, ${(step2.conversion_rate * 100).toFixed(0)}% [${ref}]
+`;
+    };
     if (!bottlenecks.available) {
       const cov = bottlenecks.coverage;
       let md2 = `## Bottleneck Analysis
@@ -10786,6 +12325,10 @@ var bottleneckAnalysisHandler = {
         label: "Coverage Sufficient",
         value: bottlenecks.coverage.is_sufficient ? 1 : 0
       });
+      const passThrough2 = passThroughLine(2);
+      if (passThrough2) md2 += `
+
+${passThrough2}`;
       return {
         answer_markdown: md2,
         citations,
@@ -10802,27 +12345,47 @@ var bottleneckAnalysisHandler = {
     let md = `## Bottleneck Analysis
 
 `;
-    const top = bottlenecks.top_stages[0];
-    if (top) {
-      md += `**Biggest bottleneck:** ${top.display_name} with a `;
-      md += `${(top.breach_rate * 100).toFixed(0)}% SLA breach rate [1]
-
-`;
-      md += `Median dwell time is ${top.median_hours.toFixed(0)}h vs SLA of ${top.sla_hours}h.
-
+    let citationIndex = 1;
+    const worst = mostBreachedStage(bottlenecks);
+    if (worst && worst.byCount) {
+      const { ranked } = worst;
+      md += `- **By SLA breaches:** ${worst.display_name} has the most waits past SLA, ${worst.breach_count} [${citationIndex}] past its ${worst.sla_hours}h SLA`;
+      md += ranked ? ` (${(ranked.breach_rate * 100).toFixed(0)}% of its waits; median wait ${ranked.median_hours.toFixed(0)}h)
+` : `
 `;
       citations.push({
-        ref: "[1]",
-        key_path: "bottlenecks.top_stages[0].breach_rate",
-        label: `${top.display_name} Breach Rate`,
-        value: Math.round(top.breach_rate * 100)
+        ref: `[${citationIndex}]`,
+        key_path: MOST_BREACHED_COUNT_PATH,
+        label: `${worst.display_name} waits past SLA`,
+        value: worst.breach_count
       });
+      citationIndex++;
+    } else if (worst) {
+      const stage = worst.ranked;
+      md += `- **Against its SLA:** ${stage.display_name}, where ${(stage.breach_rate * 100).toFixed(0)}% [${citationIndex}] of waits ran past its ${stage.sla_hours}h SLA `;
+      md += `(median wait ${stage.median_hours.toFixed(0)}h). The Bottlenecks page ranks it first by wait against SLA, share past it, and how many candidates
+`;
+      citations.push({
+        ref: `[${citationIndex}]`,
+        key_path: "bottlenecks.top_stages[0].breach_rate",
+        label: `${stage.display_name} share of waits past SLA`,
+        value: stage.breach_rate
+      });
+      citationIndex++;
     }
+    const passThrough = passThroughLine(citationIndex);
+    if (passThrough) {
+      md += passThrough;
+      citationIndex++;
+    }
+    md += `
+`;
     const summary = bottlenecks.summary;
+    const totalRef = citationIndex;
     md += `### Summary
 
 `;
-    md += `- **Total breaches:** ${summary.total_breaches} [2]
+    md += `- **Total breaches:** ${summary.total_breaches} [${totalRef}]
 `;
     md += `- **Total breach hours:** ${summary.total_breach_hours.toFixed(0)}h
 `;
@@ -10838,7 +12401,7 @@ var bottleneckAnalysisHandler = {
 
 `;
     citations.push({
-      ref: "[2]",
+      ref: `[${totalRef}]`,
       key_path: "bottlenecks.summary.total_breaches",
       label: "Total Breaches",
       value: summary.total_breaches
@@ -10944,15 +12507,18 @@ function resolveMonthRange(query, now = /* @__PURE__ */ new Date()) {
   }
   const lastN = q.match(/\b(?:last|past)\s+(\d{1,2})\s+months?\b/);
   if (lastN) {
-    const n = Number(lastN[1]);
+    const n2 = Number(lastN[1]);
     const keys = [];
-    for (let i = n; i >= 1; i--) {
+    for (let i = n2; i >= 1; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       keys.push(key(d.getFullYear(), d.getMonth()));
     }
-    return { keys, label: `the last ${n} months` };
+    return { keys, label: `the last ${n2} months` };
   }
   return null;
+}
+function hiredCount(n2) {
+  return `${n2} ${n2 === 1 ? "person" : "people"} hired`;
 }
 function monthLabel(key) {
   const [y, m] = key.split("-").map(Number);
@@ -11013,7 +12579,7 @@ Part of that window is outside what I can see. Monthly hires are available from 
 
 `;
       if (matchedWindow && matchedWindow.hires === total) {
-        md2 += `**${total} hire${total === 1 ? "" : "s"}** started in ${range.label} [1]
+        md2 += `**${hiredCount(total)}** in ${range.label} [1]
 
 `;
         citations.push({
@@ -11030,7 +12596,7 @@ Part of that window is outside what I can see. Monthly hires are available from 
 `;
         });
       } else {
-        md2 += `**${total} hire${total === 1 ? "" : "s"}** started in ${range.label}, the sum of the months below
+        md2 += `**${hiredCount(total)}** in ${range.label}, the sum of the months below
 
 `;
         md2 += `| Month | Hires |
@@ -11041,7 +12607,7 @@ Part of that window is outside what I can see. Monthly hires are available from 
 `;
           citations.push({
             ref: `[${i + 1}]`,
-            key_path: `velocity.hires_by_month[${index.get(r.month)}]`,
+            key_path: `velocity.hires_by_month[${index.get(r.month)}].hires`,
             label: `Hires ${monthLabel(r.month)}`,
             value: r.hires
           });
@@ -11084,12 +12650,12 @@ That month is outside the window I can see. Monthly hires are available from ${f
       md += `## Hires in ${monthLabel(row.month)}
 
 `;
-      md += `**${row.hires} hire${row.hires === 1 ? "" : "s"}** started in ${monthLabel(row.month)} [1]
+      md += `**${hiredCount(row.hires)}** in ${monthLabel(row.month)} [1]
 
 `;
       citations.push({
         ref: "[1]",
-        key_path: `velocity.hires_by_month[${idx}]`,
+        key_path: `velocity.hires_by_month[${idx}].hires`,
         label: `Hires ${monthLabel(row.month)}`,
         value: row.hires
       });
@@ -11104,7 +12670,7 @@ That month is outside the window I can see. Monthly hires are available from ${f
 `;
         citations.push({
           ref: "[2]",
-          key_path: `velocity.hires_by_month[${idx - 1}]`,
+          key_path: `velocity.hires_by_month[${idx - 1}].hires`,
           label: `Hires ${monthLabel(prev.month)}`,
           value: prev.hires
         });
@@ -11130,7 +12696,7 @@ That month is outside the window I can see. Monthly hires are available from ${f
       if (citeEachMonth) {
         citations.push({
           ref: `[${i + 1}]`,
-          key_path: `velocity.hires_by_month[${i}]`,
+          key_path: `velocity.hires_by_month[${i}].hires`,
           label: `Hires ${monthLabel(r.month)}`,
           value: r.hires
         });
@@ -11156,13 +12722,16 @@ Total over the window: ${windowTotal}, the sum of the months above
     return { answer_markdown: md, citations, deep_links: [buildDeepLink("View Velocity Insights", "velocity-insights", fp)], suggested_questions: ["How many hires did we make last month?", "What is our velocity?", "What is on fire?"] };
   }
 };
+var OFFER_COUNT_QUESTION = /\b(how many|number of|count of|total) offers\b(?![^?]*\b(pending|waiting|open|outstanding|still|accept\w*|declin\w*|turn(ed)? down|reject\w*|rescind\w*|withdr\w*|los[et])\b)/i;
 var offerAcceptRateHandler = {
   intent_id: "offer_accept_rate",
   patterns: [
     /\b(offer\s+)?accept(ance)?\s+rate\b/i,
     /\boffers?\b[^?]*\b(accepted|acceptance)\b/i,
     /how many offers?[^?]*\baccept/i,
-    /\bcandidates?\b[^?]*\baccepted (our|the|an) offer\b/i
+    /\bcandidates?\b[^?]*\baccepted (our|the|an) offer\b/i,
+    // The count of offers extended is in this answer (control_tower.kpis.offer_count).
+    OFFER_COUNT_QUESTION
   ],
   keywords: ["accept rate", "acceptance rate", "offers accepted", "offer accept"],
   fact_keys_used: [
@@ -11170,7 +12739,7 @@ var offerAcceptRateHandler = {
     "control_tower.kpis.offer_count",
     "meta.data_window"
   ],
-  handler: (fp) => {
+  handler: (fp, query) => {
     const kpi = fp.control_tower.kpis.accept_rate;
     const offerKpi = fp.control_tower.kpis.offer_count;
     const citations = [];
@@ -11179,6 +12748,21 @@ var offerAcceptRateHandler = {
 
 `;
     let citationIndex = 1;
+    const countAsked = !!query && OFFER_COUNT_QUESTION.test(query) && offerKpi?.value !== null && offerKpi?.value !== void 0;
+    if (countAsked) {
+      md = `## Offers extended
+
+**${offerKpi.value} offer${offerKpi.value === 1 ? "" : "s"}** extended in ${window} [${citationIndex}]
+
+`;
+      citations.push({
+        ref: `[${citationIndex}]`,
+        key_path: "control_tower.kpis.offer_count.value",
+        label: "Offers extended",
+        value: offerKpi.value
+      });
+      citationIndex++;
+    }
     if (kpi?.value !== null && kpi?.value !== void 0) {
       md += `**${formatMetric(kpi.value, kpi.unit)}** of offers were accepted in ${window} [${citationIndex}]
 
@@ -11204,24 +12788,24 @@ var offerAcceptRateHandler = {
         md += `**Status:** ${statusLabel(kpi.status)}
 `;
       }
-      const comparison = buildKpiComparison(kpi, "control_tower.kpis.accept_rate", `[${citationIndex}]`, "Accept-rate");
-      if (comparison) {
-        md += `${comparison.line}
+      const comparison2 = buildKpiComparison(kpi, "control_tower.kpis.accept_rate", `[${citationIndex}]`, "Accept-rate");
+      if (comparison2) {
+        md += `${comparison2.line}
 `;
-        citations.push(comparison.citation);
+        citations.push(comparison2.citation);
         citationIndex++;
       }
       md += `
 `;
     } else {
-      const n = kpi?.n ?? 0;
-      md += n === 0 ? `No offers with a recorded decision in ${window}, so no accept rate is shown.
+      const n2 = kpi?.n ?? 0;
+      md += n2 === 0 ? `No offers with a recorded decision in ${window}, so no accept rate is shown.
 
-` : `Only ${n} offer${n === 1 ? "" : "s"} with a recorded decision in ${window} \u2014 too few to show an accept rate, so no rate is shown.
+` : `Only ${n2} offer${n2 === 1 ? "" : "s"} with a recorded decision in ${window} \u2014 too few to show an accept rate, so no rate is shown.
 
 `;
     }
-    if (offerKpi?.value !== null && offerKpi?.value !== void 0) {
+    if (!countAsked && offerKpi?.value !== null && offerKpi?.value !== void 0) {
       md += `Offers extended in ${window}: ${offerKpi.value} [${citationIndex}]
 `;
       citations.push({
@@ -11294,20 +12878,20 @@ var timeToFillHandler = {
         md += `**Status:** ${statusLabel(kpi.status)}
 `;
       }
-      const comparison = buildKpiComparison(kpi, "control_tower.kpis.median_ttf", `[${citationIndex}]`, "Median time to fill");
-      if (comparison) {
-        md += `${comparison.line}
+      const comparison2 = buildKpiComparison(kpi, "control_tower.kpis.median_ttf", `[${citationIndex}]`, "Median time to fill");
+      if (comparison2) {
+        md += `${comparison2.line}
 `;
-        citations.push(comparison.citation);
+        citations.push(comparison2.citation);
         citationIndex++;
       }
       md += `
 `;
     } else {
-      const n = kpi?.n ?? 0;
-      md += n === 0 ? `No hire in ${window} has both an open date and a hire date recorded, so no median time to fill is shown.
+      const n2 = kpi?.n ?? 0;
+      md += n2 === 0 ? `No hire in ${window} has both an open date and a hire date recorded, so no median time to fill is shown.
 
-` : `Only ${n} hire${n === 1 ? "" : "s"} in ${window} ${n === 1 ? "has" : "have"} both an open date and a hire date \u2014 too few to show a median, so no time to fill is shown.
+` : `Only ${n2} hire${n2 === 1 ? "" : "s"} in ${window} ${n2 === 1 ? "has" : "have"} both an open date and a hire date \u2014 too few to show a median, so no time to fill is shown.
 
 `;
     }
@@ -11548,7 +13132,8 @@ var ROUTE_CONFIG = [
   { path: "/settings/integrations/interview-recordings", tab: "interview-recordings-integration", bucket: "settings" },
   { path: "/settings/connected-apps", tab: "connected-apps", bucket: "settings" },
   { path: "/settings/counting-rules", tab: "counting-rules", bucket: "settings" },
-  { path: "/settings/interview-steps", tab: "interview-steps", bucket: "settings" }
+  { path: "/settings/interview-steps", tab: "interview-steps", bucket: "settings" },
+  { path: "/settings/weekly-email", tab: "weekly-email", bucket: "settings" }
 ];
 var FOLDED_TABS = {
   "hm-friction": { path: "/diagnose/hiring-managers", view: "friction" },
@@ -11576,12 +13161,6 @@ function getNavigationPath(tab, params) {
   }
   if (tab === "sourcers" && params?.view === "outreach") return `${basePath}?view=outreach`;
   return basePath;
-}
-
-// src/productivity-dashboard/services/dataWindowService.ts
-function dataWindowCutoff(days, now = /* @__PURE__ */ new Date()) {
-  if (!days || days <= 0) return null;
-  return new Date(now.getTime() - days * 864e5);
 }
 
 // src/productivity-dashboard/services/tableColumns.ts
@@ -12021,8 +13600,8 @@ async function loadOrgRows(client, options) {
 // src/productivity-dashboard/services/rowTransform.ts
 function toNumberOrNull(v) {
   if (v == null || v === "") return null;
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : null;
+  const n2 = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n2) ? n2 : null;
 }
 function dedupeById(rows, key) {
   const seen = /* @__PURE__ */ new Map();
@@ -12140,6 +13719,57 @@ function withoutRemovedApplications(store) {
   return { ...store, candidates, events, ...store.snapshotEvents ? { snapshotEvents } : {} };
 }
 
+// src/productivity-dashboard/services/undoneOffers.ts
+var HISTORY_PREFIX = "gh-history-";
+var BEFORE_OFFER = /* @__PURE__ */ new Set([
+  "LEAD" /* LEAD */,
+  "APPLIED" /* APPLIED */,
+  "SCREEN" /* SCREEN */,
+  "HM_SCREEN" /* HM_SCREEN */,
+  "ONSITE" /* ONSITE */,
+  "FINAL" /* FINAL */
+]);
+var UNDONE = /* @__PURE__ */ new WeakSet();
+var applicationKey = (row) => `${row.req_id}|${row.candidate_id}`;
+var isStageHistory = (e) => e.event_type === "STAGE_CHANGE" /* STAGE_CHANGE */ && !!e.to_stage && e.event_id.startsWith(HISTORY_PREFIX);
+var offerSent = (c) => !!(c.offer_extended_at || c.offer_accepted_at || c.offer_declined_at || c.hired_at);
+function withoutUndoneOffers(store) {
+  const suspects = /* @__PURE__ */ new Set();
+  for (const e of store.events) if (e.to_stage === "OFFER" /* OFFER */ && isStageHistory(e)) suspects.add(applicationKey(e));
+  if (suspects.size === 0) return store;
+  const known = /* @__PURE__ */ new Set();
+  for (const c of store.candidates) {
+    const key = applicationKey(c);
+    if (!suspects.has(key)) continue;
+    known.add(key);
+    if (offerSent(c) || c.current_stage === "OFFER" /* OFFER */) suspects.delete(key);
+  }
+  const last = /* @__PURE__ */ new Map();
+  for (const e of store.events) {
+    if (!isStageHistory(e)) {
+      if (e.event_type === "OFFER_EXTENDED" /* OFFER_EXTENDED */ || e.event_type === "OFFER_ACCEPTED" /* OFFER_ACCEPTED */ || e.event_type === "OFFER_DECLINED" /* OFFER_DECLINED */) suspects.delete(applicationKey(e));
+      continue;
+    }
+    const key = applicationKey(e);
+    if (!suspects.has(key)) continue;
+    const prior = last.get(key);
+    const gap = prior ? e.event_at.getTime() - prior.event_at.getTime() : 1;
+    if (gap > 0 || gap === 0 && prior && e.event_id > prior.event_id) last.set(key, e);
+  }
+  for (const key of suspects) {
+    const end = last.get(key);
+    if (!known.has(key) || !end || !BEFORE_OFFER.has(end.to_stage)) suspects.delete(key);
+  }
+  if (suspects.size === 0) return store;
+  const events = store.events.map((e) => {
+    if (e.to_stage !== "OFFER" /* OFFER */ || !isStageHistory(e) || !suspects.has(applicationKey(e))) return e;
+    const marked = { ...e, to_stage: null };
+    UNDONE.add(marked);
+    return marked;
+  });
+  return { ...store, events };
+}
+
 // src/productivity-dashboard/services/enrichment/dataBoundaryScanner.ts
 var ICIMS_TRUNCATION_THRESHOLD = 49900;
 function scanDataBoundaries(requisitions, candidates, events) {
@@ -12235,8 +13865,8 @@ function tagRecruiters(users, events, requisitions, thresholdDays, referenceDate
     }
     const rawLower = r.raw_status?.toLowerCase().trim() ?? "";
     const statusLower = r.status?.toLowerCase() ?? "";
-    const isOpen = rawLower.startsWith("open") || statusLower === "open" || statusLower === "active" || r.inferred_status === "open";
-    if (isOpen && !r.closed_at) {
+    const isOpen2 = rawLower.startsWith("open") || statusLower === "open" || statusLower === "active" || r.inferred_status === "open";
+    if (isOpen2 && !r.closed_at) {
       recruitersWithOpenReqs.add(r.recruiter_id);
     }
   }
@@ -12761,131 +14391,6 @@ function runEnrichmentPipeline(input) {
   };
 }
 
-// src/productivity-dashboard/services/openReqStageVisibility.ts
-var PIPELINE_STAGES = [
-  { key: "APPLIED" /* APPLIED */, label: "Review" },
-  { key: "SCREEN" /* SCREEN */, label: "Recruiter screen" },
-  { key: "HM_SCREEN" /* HM_SCREEN */, label: "HM screen" },
-  { key: "ONSITE" /* ONSITE */, label: "Onsite" },
-  { key: "FINAL" /* FINAL */, label: "Final" },
-  { key: "OFFER" /* OFFER */, label: "Offer" }
-];
-var PIPELINE_COLUMNS = [...PIPELINE_STAGES, { key: "Other", label: "Unmapped" }];
-var mappingCache = /* @__PURE__ */ new WeakMap();
-function pipelineStage(raw, config) {
-  let mappings = mappingCache.get(config.stageMapping.mappings);
-  if (!mappings) {
-    mappings = new Map(config.stageMapping.mappings.map((mapping) => [mapping.atsStage, mapping.canonicalStage]));
-    mappingCache.set(config.stageMapping.mappings, mappings);
-  }
-  const normalized = raw ? mappings.get(raw) || normalizeStage(raw, config.stageMapping) : null;
-  if (normalized === "LEAD" /* LEAD */) return "APPLIED" /* APPLIED */;
-  return PIPELINE_STAGES.some((stage) => stage.key === normalized) ? normalized : "Other";
-}
-function openReqStageVisibility(requisitions, candidates, events, config, cutoff) {
-  const reqIds = new Set(hiringRequisitions(requisitions, config).map((req) => req.req_id));
-  const used = /* @__PURE__ */ new Set();
-  const mapped = new Set(config.stageMapping.mappings.map((mapping) => pipelineStage(mapping.atsStage, config)));
-  const validDate = (date) => !!date && Number.isFinite(date.getTime()) && date <= cutoff;
-  const record = (raw) => {
-    const stage = pipelineStage(raw, config);
-    if (stage !== "Other") used.add(stage);
-  };
-  for (const candidate of candidates) {
-    if (!reqIds.has(candidate.req_id)) continue;
-    record(candidate.current_stage);
-    if (candidate.disposition === "Active" /* Active */ && !validDate(candidate.offer_accepted_at) && pipelineStage(candidate.current_stage, config) === "Other") used.add("Other");
-    const dates = [
-      ["APPLIED" /* APPLIED */, candidate.applied_at],
-      ["SCREEN" /* SCREEN */, candidate.stage_timestamps?.screen_at],
-      ["HM_SCREEN" /* HM_SCREEN */, candidate.stage_timestamps?.hm_screen_at],
-      ["ONSITE" /* ONSITE */, candidate.stage_timestamps?.onsite_at],
-      ["FINAL" /* FINAL */, candidate.stage_timestamps?.final_at],
-      ["OFFER" /* OFFER */, candidate.offer_extended_at || candidate.offer_accepted_at]
-    ];
-    for (const [stage, date] of dates) if (validDate(date)) used.add(stage);
-  }
-  for (const event of events) {
-    if (!reqIds.has(event.req_id) || !Number.isFinite(event.event_at?.getTime())) continue;
-    if (event.event_type === "INTERVIEW_SCHEDULED" /* INTERVIEW_SCHEDULED */ || validDate(event.event_at)) {
-      record(event.from_stage);
-      record(event.to_stage);
-    }
-  }
-  const hasMappings = config.stageMapping.mappings.length > 0;
-  return PIPELINE_COLUMNS.map((stage) => {
-    const preference = config.openReqStageVisibility?.[stage.key] || "auto";
-    const hasData = used.has(stage.key);
-    const isMapped = stage.key !== "Other" && mapped.has(stage.key);
-    const visible = stage.key === "Other" ? preference === "show" || preference !== "hide" && hasData : hasData || preference === "show" || preference !== "hide" && (isMapped || !hasMappings);
-    return { ...stage, preference, visible, hasData, isMapped };
-  });
-}
-
-// src/productivity-dashboard/components/v2/assistant/answerFormat.ts
-var ID_WORDS = {
-  LEAD: "Lead",
-  APPLIED: "Applied",
-  SCREEN: "Screen",
-  HM_SCREEN: "HM screen",
-  ONSITE: "Onsite",
-  FINAL: "Final",
-  OFFER: "Offer",
-  HIRED: "Hired",
-  REJECTED: "Rejected",
-  WITHDREW: "Withdrew",
-  WITHDRAWN: "Withdrew"
-};
-var ACRONYMS = /* @__PURE__ */ new Set(["HM", "TTF", "TTH", "SLA", "KPI", "ATS", "HR"]);
-function humanizeId(value) {
-  if (!/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/.test(value) || value.length < 3) return value;
-  const known = ID_WORDS[value];
-  if (known) return known;
-  return value.split("_").map((word, index) => ACRONYMS.has(word) ? word : index === 0 ? word.charAt(0) + word.slice(1).toLowerCase() : word.toLowerCase()).join(" ");
-}
-
-// src/productivity-dashboard/services/openReqScan.ts
-function openReqStageLabel(name) {
-  return PIPELINE_COLUMNS.find((column) => column.key === name)?.label ?? humanizeId(name);
-}
-var OPEN_REQ_PIPELINE_GROUPS = [
-  { label: "Review", stages: ["LEAD" /* LEAD */, "APPLIED" /* APPLIED */] },
-  { label: "Screen", stages: ["SCREEN" /* SCREEN */] },
-  { label: "Interview", stages: ["HM_SCREEN" /* HM_SCREEN */, "ONSITE" /* ONSITE */, "FINAL" /* FINAL */] },
-  { label: "Offer", stages: ["OFFER" /* OFFER */] }
-];
-function openReqPipelineCounts(row) {
-  const counts = [0, 0, 0, 0, 0];
-  for (const stage of row.stages) {
-    const group = OPEN_REQ_PIPELINE_GROUPS.findIndex((item) => item.stages.includes(stage.canonical));
-    counts[group < 0 ? 4 : group] += stage.count;
-  }
-  return counts;
-}
-function openReqNextAction(row) {
-  if (row.condition === "Paused") return { label: "Confirm reopening plan", evidence: "Paused in the source", section: "overview", attention: false };
-  const signal = row.signals.find((item) => item.id.startsWith("stage-aging:")) || row.signals.find(isOperationalSignal);
-  const stageName = signal?.id.replace(/^stage-aging:/, "") || "";
-  const stage = row.stages.find((item) => item.name === stageName);
-  if (signal) return {
-    label: signal.id === "no-movement" ? "Review stalled movement" : "Review waiting candidates",
-    evidence: signal.id === "no-movement" ? `${row.movementBusinessDays ?? "Unknown"} business days without movement` : stage?.medianAge != null && signal.excessDays != null ? `${openReqStageLabel(stage.name)}: ${Math.round(stage.medianAge)}d median wait \xB7 +${Math.round(signal.excessDays)}d vs history` : signal.title,
-    section: "overview",
-    attention: true
-  };
-  if (row.remaining === null) return { label: "Confirm opening count", evidence: "Remaining demand is unknown", section: "openings", attention: false };
-  if (row.remaining === 0) return { label: "Review opening status", evidence: "No unassigned openings recorded", section: "openings", attention: false };
-  if (!row.applications.length) return { label: "Review pipeline coverage", evidence: "No active, unaccepted applications", section: "pipeline", attention: false };
-  const missingAges = row.signals.find((item) => item.id === "stage-age-missing");
-  if (missingAges) return { label: "Review candidate wait times", evidence: missingAges.count ? `Wait time unknown for ${missingAges.count.toLocaleString()} ${missingAges.count === 1 ? "candidate" : "candidates"}` : "Candidate stage-entry dates are missing", section: "pipeline", attention: false };
-  if (row.signals.some((item) => item.id === "movement-history-partial")) return { label: "Review stage history", evidence: "Stage-change history is incomplete\u2014not proof of a delay", section: "data", attention: false };
-  if (row.condition === "Unable to assess") {
-    const gap = row.signals.find((item) => !isOperationalSignal(item));
-    return gap ? { label: "Review missing information", evidence: gap.title, section: "data", attention: false } : { label: "Review stage history", evidence: "No verified date to measure pipeline inactivity", section: "overview", attention: false };
-  }
-  return { label: "Explore pipeline", evidence: "No delay flagged by available checks", section: "pipeline", attention: false };
-}
-
 // src/productivity-dashboard/services/openReqPresentation.ts
 function matchesOpenReqDimensions(row, filters) {
   if (!reqMatchesFilters(row.req, { ...filters, hiringManagerIds: void 0 })) return false;
@@ -12919,776 +14424,6 @@ function orgScopeNodeIds(nodes, rootId, depth) {
   return included;
 }
 
-// src/productivity-dashboard/types/onTrackPlanTypes.ts
-var UTC_MONTH_ABBREVS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function formatUTCDate(d) {
-  return `${UTC_MONTH_ABBREVS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
-}
-var STAGE_KEY_MAP = {
-  "Screen": "SCREEN" /* SCREEN */,
-  "HM Screen": "HM_SCREEN" /* HM_SCREEN */,
-  "Onsite": "ONSITE" /* ONSITE */,
-  "Offer": "OFFER" /* OFFER */
-};
-var STAGE_LABEL_MAP = Object.fromEntries(
-  Object.entries(STAGE_KEY_MAP).map(([label, key]) => [key, label])
-);
-
-// src/productivity-dashboard/services/openReqDiagnostics.ts
-function reportedRequisitionAge(req, cutoff) {
-  const opened = validOperationalDate(req.opened_at, cutoff);
-  if (!opened) return null;
-  return calendarDays(cutoff, opened);
-}
-function addStageAgeSignals(rows, buildLookup, configuredRatio = 1.5, history) {
-  const ratio = Number.isFinite(configuredRatio) && configuredRatio > 1 ? configuredRatio : 1.5;
-  let lookup;
-  const pending = [];
-  const result = rows.map((row) => {
-    if (row.condition === "Paused") return row;
-    const signals = [];
-    for (const stage of row.stages) {
-      if (stage.canonical === "Unmapped" || stage.count === 0 || stage.knownAgeCount !== stage.count || stage.medianAge === null) continue;
-      lookup ??= buildLookup();
-      const baseline = lookup(row.req, stage.name);
-      if (!baseline || baseline.sampleSize < 30 || baseline.medianDays <= 0 || !Number.isFinite(baseline.medianDays) || stage.medianAge <= baseline.medianDays * ratio) continue;
-      const stageAging = {
-        stage: stage.name,
-        medianAge: stage.medianAge,
-        oldestAge: stage.oldestAge,
-        usualDays: baseline.medianDays,
-        ratio,
-        cohort: baseline.cohort,
-        sampleSize: baseline.sampleSize,
-        periodStart: baseline.periodStart,
-        periodEnd: baseline.periodEnd
-      };
-      if (history) pending.push({ evidence: stageAging, applications: row.applications });
-      signals.push({
-        id: `stage-aging:${stage.name}`,
-        title: `${openReqStageLabel(stage.name)}: longer than the historical comparison`,
-        count: stage.count,
-        excessDays: stage.medianAge - baseline.medianDays,
-        detail: `Median current age ${stage.medianAge} days versus ${baseline.medianDays.toFixed(1)} days historically (${(stage.medianAge / baseline.medianDays).toFixed(1)}\xD7; investigation threshold ${ratio}\xD7). ${stage.count} applications with known ages; oldest ${stage.oldestAge ?? "unknown"} days. ${baseline.cohort}; ${baseline.sampleSize} completed intervals, ${formatUTCDate(new Date(baseline.periodStart))} through ${formatUTCDate(new Date(baseline.periodEnd))}. Active waiting times and completed intervals are different populations, not a forecast or proof of fault.`,
-        action: "Review the stage evidence with the hiring team and agree the next step. No individual owner is inferred.",
-        stageAging
-      });
-    }
-    return signals.length ? { ...row, signals: [...row.signals, ...signals], condition: "Needs attention" } : row;
-  });
-  if (history && pending.length) attachStageAges(pending, history);
-  return result;
-}
-function attachStageAges(pending, { events, cutoff }) {
-  const members = pending.map(({ evidence, applications }) => applications.flatMap((candidate, index) => (candidate.current_stage || "Unknown stage") === evidence.stage ? [{ candidate, index }] : []));
-  const wanted = new Set(members.flatMap((list) => list.map((member) => member.candidate.candidate_id)));
-  const eventsByApplication = /* @__PURE__ */ new Map();
-  for (const event of events) {
-    if (!wanted.has(event.candidate_id)) continue;
-    const bucket = eventsByApplication.get(event.candidate_id);
-    if (bucket) bucket.push(event);
-    else eventsByApplication.set(event.candidate_id, [event]);
-  }
-  pending.forEach(({ evidence }, at) => {
-    evidence.applications = members[at].map(({ candidate, index }) => {
-      const entered = currentOperationalStageEntry(candidate, eventsByApplication.get(candidate.candidate_id) || [], cutoff);
-      return { index, age: entered ? calendarDays(cutoff, entered) : null, enteredAt: entered ? entered.toISOString() : null };
-    });
-  });
-}
-
-// src/productivity-dashboard/services/openReqStageBaselines.ts
-function stageBaselinePeriodStart(cutoff) {
-  const periodStart = new Date(cutoff);
-  periodStart.setUTCFullYear(periodStart.getUTCFullYear() - 1);
-  return periodStart;
-}
-function buildOperationalStageBaselines(requisitions, events, cutoff) {
-  const reqById = new Map(requisitions.map((req) => [req.req_id, req]));
-  const byApplication = /* @__PURE__ */ new Map();
-  const periodStart = stageBaselinePeriodStart(cutoff);
-  const seen = /* @__PURE__ */ new Set();
-  const byStage = /* @__PURE__ */ new Map();
-  for (const event of events) {
-    if (seen.has(event.event_id) || !validOperationalDate(event.event_at, cutoff)) continue;
-    const visit = verifiedGreenhouseStageVisit(event, cutoff);
-    if (visit) {
-      seen.add(event.event_id);
-      const req = reqById.get(event.req_id);
-      if (req && visit.exited && visit.exited >= periodStart && event.to_stage) {
-        const bucket2 = byStage.get(event.to_stage) || [];
-        bucket2.push({ stage: event.to_stage, functionName: req.function, level: req.level, days: calendarDays(visit.exited, visit.entered) });
-        byStage.set(event.to_stage, bucket2);
-      }
-      continue;
-    }
-    if (event.candidate_id.startsWith("gh-app-") || event.req_id.startsWith("gh-job-")) continue;
-    if (!["STAGE_CHANGE" /* STAGE_CHANGE */, "REJECTION_SENT" /* REJECTION_SENT */, "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */].includes(event.event_type)) continue;
-    if (event.event_type === "STAGE_CHANGE" /* STAGE_CHANGE */ && !event.to_stage) continue;
-    seen.add(event.event_id);
-    const key = JSON.stringify([event.req_id, event.candidate_id]);
-    const bucket = byApplication.get(key) || [];
-    bucket.push(event);
-    byApplication.set(key, bucket);
-  }
-  for (const entries of byApplication.values()) {
-    entries.sort((first, second) => first.event_at.getTime() - second.event_at.getTime());
-    let entered = null;
-    for (const event of entries) {
-      const terminal = event.event_type === "REJECTION_SENT" /* REJECTION_SENT */ || event.event_type === "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */;
-      if (!terminal && entered && event.to_stage === entered.to_stage) continue;
-      if (entered && event.from_stage === entered.to_stage && event.event_at >= periodStart) {
-        const req = reqById.get(event.req_id);
-        const days = calendarDays(event.event_at, entered.event_at);
-        if (req && days >= 0 && entered.to_stage) {
-          const bucket = byStage.get(entered.to_stage) || [];
-          bucket.push({ stage: entered.to_stage, functionName: req.function, level: req.level, days });
-          byStage.set(entered.to_stage, bucket);
-        }
-      }
-      entered = terminal ? null : event;
-    }
-  }
-  const cache = /* @__PURE__ */ new Map();
-  return (req, stage) => {
-    let cachedByLevel = cache.get(req.function);
-    if (!cachedByLevel) {
-      cachedByLevel = /* @__PURE__ */ new Map();
-      cache.set(req.function, cachedByLevel);
-    }
-    let cached = cachedByLevel.get(req.level);
-    if (!cached) {
-      cached = /* @__PURE__ */ new Map();
-      cachedByLevel.set(req.level, cached);
-    }
-    if (cached.has(stage)) return cached.get(stage) || null;
-    const remember = (value) => {
-      cached.set(stage, value);
-    };
-    const all = byStage.get(stage) || [];
-    const tiers = [
-      { label: `${req.function} \xB7 ${req.level}`, intervals: req.function && req.level ? all.filter((interval) => interval.functionName === req.function && interval.level === req.level) : [] },
-      { label: `${req.function}`, intervals: req.function ? all.filter((interval) => interval.functionName === req.function) : [] },
-      { label: "Company \xB7 exact recorded stage", intervals: all }
-    ];
-    const selected = tiers.find((tier) => tier.intervals.length >= 30);
-    if (!selected) {
-      remember(null);
-      return null;
-    }
-    const days = selected.intervals.map((interval) => interval.days).sort((first, second) => first - second);
-    const middle = Math.floor(days.length / 2);
-    const baseline = {
-      medianDays: days.length % 2 ? days[middle] : (days[middle - 1] + days[middle]) / 2,
-      sampleSize: days.length,
-      cohort: selected.label,
-      periodStart: periodStart.toISOString(),
-      periodEnd: cutoff.toISOString(),
-      basis: "Completed recorded stage intervals in loaded history; repeat visits count separately, and rejection/withdrawal exits are included. At least 30 intervals are required. Greenhouse first-observation events are excluded because they do not preserve complete repeat visits."
-    };
-    remember(baseline);
-    return baseline;
-  };
-}
-
-// src/productivity-dashboard/services/openReqProjection.ts
-var dimension = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
-var sourceKeys = /* @__PURE__ */ new Map();
-var sourceKey = (value) => {
-  if (typeof value !== "string") return "";
-  let key = sourceKeys.get(value);
-  if (key === void 0) {
-    key = ["unknown", "other", ""].includes(dimension(value)) ? "" : dimension(value);
-    sourceKeys.set(value, key);
-  }
-  return key;
-};
-var cohortKeys = (req) => {
-  const profile = [dimension(req.function), dimension(req.job_family), dimension(req.level)];
-  const location = [dimension(req.location_region), dimension(req.location_city), dimension(req.location_type)];
-  const hasLocation = !!(location[0] || location[1]);
-  return [
-    ...profile.every(Boolean) && hasLocation ? [`profile-location:${JSON.stringify([...profile, ...location])}`] : [],
-    ...profile.every(Boolean) ? [`profile:${JSON.stringify(profile)}`] : [],
-    ...profile[0] && profile[2] && hasLocation ? [`role-location:${JSON.stringify([profile[0], profile[2], ...location])}`] : [],
-    ...profile[0] && profile[2] ? [`role:${JSON.stringify([profile[0], profile[2]])}`] : [],
-    ...profile[0] && hasLocation ? [`function-location:${JSON.stringify([profile[0], ...location])}`] : [],
-    ...profile[0] ? [`function:${profile[0]}`] : [],
-    "company"
-  ];
-};
-function groupedFillProbability(groups, needed) {
-  if (!Number.isSafeInteger(needed) || needed < 0) return null;
-  if (needed === 0) return 1;
-  if (groups.some((group) => !Number.isSafeInteger(group.count) || group.count < 0 || group.passed < 0 || group.total < group.passed)) return null;
-  if (groups.reduce((sum, group) => sum + group.count, 0) < needed) return 0;
-  if (needed > 100) return null;
-  let distribution = [1];
-  for (const group of groups) {
-    const alpha = group.passed + 1;
-    const beta = group.total - group.passed + 1;
-    let logProbability = 0;
-    for (let trial = 0; trial < group.count; trial++) logProbability += Math.log(beta + trial) - Math.log(alpha + beta + trial);
-    const probabilities = [Math.exp(logProbability)];
-    for (let successes = 0; successes < Math.min(group.count, needed - 1); successes++) {
-      logProbability += Math.log(group.count - successes) - Math.log(successes + 1) + Math.log(alpha + successes) - Math.log(beta + group.count - successes - 1);
-      probabilities.push(Math.exp(logProbability));
-    }
-    const next = Array(Math.min(needed, distribution.length + probabilities.length - 1)).fill(0);
-    distribution.forEach((probability, existing) => probabilities.forEach((addition, extra) => {
-      if (existing + extra < needed) next[existing + extra] += probability * addition;
-    }));
-    distribution = next;
-  }
-  return Math.min(1, Math.max(0, 1 - distribution.reduce((sum, value) => sum + value, 0)));
-}
-var child = (map, key, make) => {
-  let value = map.get(key);
-  if (value === void 0) {
-    value = make();
-    map.set(key, value);
-  }
-  return value;
-};
-var level = () => /* @__PURE__ */ new Map();
-function createProjectionModel(stages) {
-  const counts = level();
-  const cohorts = /* @__PURE__ */ new WeakMap();
-  const trainingBuckets = /* @__PURE__ */ new WeakMap();
-  let estimates = /* @__PURE__ */ new Map();
-  const getCohorts = (req) => {
-    let entry = cohorts.get(req);
-    if (!entry) {
-      entry = { keys: cohortKeys(req), own: `req:${req.req_id}` };
-      cohorts.set(req, entry);
-    }
-    return entry;
-  };
-  const keyFor = (cohort, stage, destination, feedback, source = "") => JSON.stringify([cohort, stage, destination, feedback, source]);
-  const transition = (cohort, stage, destination) => counts.get(cohort)?.get(stage)?.get(destination);
-  const add = (req, stage, destination, feedback, passed, source) => {
-    if (estimates.size) estimates = /* @__PURE__ */ new Map();
-    const channel = sourceKey(source);
-    let cached = trainingBuckets.get(req);
-    if (!cached) {
-      cached = level();
-      trainingBuckets.set(req, cached);
-    }
-    const byChannel = child(child(child(cached, stage, level), destination, level), feedback, level);
-    let buckets = byChannel.get(channel);
-    if (!buckets) {
-      buckets = [];
-      const { keys, own } = getCohorts(req);
-      for (const cohort of [...keys, own]) {
-        const bySignal = child(child(child(counts, cohort, level), stage, level), destination, level);
-        for (const signal of ["all", feedback]) for (const source2 of channel ? ["", channel] : [""]) {
-          buckets.push(child(child(bySignal, signal, level), source2, () => ({ passed: 0, total: 0 })));
-        }
-      }
-      byChannel.set(channel, buckets);
-    }
-    for (const value of buckets) {
-      value.total++;
-      if (passed) value.passed++;
-    }
-  };
-  const estimate = (req, stage, destination, feedback = "none", source) => {
-    const channel = sourceKey(source);
-    let forReq = estimates.get(req);
-    if (!forReq) {
-      forReq = level();
-      estimates.set(req, forReq);
-    }
-    const byChannel = child(child(child(forReq, stage, level), destination, level), feedback, level);
-    const hit = byChannel.get(channel);
-    if (hit) return hit.value;
-    const { keys, own } = getCohorts(req);
-    const mine = transition(own, stage, destination);
-    let result = null;
-    search: for (const cohort of keys) {
-      const theirs = transition(cohort, stage, destination);
-      for (const source2 of channel ? [channel, ""] : [""]) for (const signal of feedback === "none" ? ["all"] : [feedback, "all"]) {
-        const value = theirs?.get(signal)?.get(source2);
-        const ownValue = mine?.get(signal)?.get(source2);
-        const total = (value?.total || 0) - (ownValue?.total || 0);
-        const passed = (value?.passed || 0) - (ownValue?.passed || 0);
-        if (total >= 30) {
-          result = { total, passed, rate: (passed + 1) / (total + 2), cohort, feedback: signal !== "all", source: !!source2, key: keyFor(cohort, stage, destination, signal, source2) };
-          break search;
-        }
-      }
-    }
-    byChannel.set(channel, { value: result });
-    return result;
-  };
-  const yieldTo = (req, people, destination) => {
-    let expected = 0;
-    let modeled = 0;
-    let sourceModeled = 0;
-    let feedbackModeled = 0;
-    const estimates2 = [];
-    for (const person of people) {
-      const prediction = estimate(req, person.current, destination, person.feedback, person.source);
-      estimates2.push(prediction);
-      if (!prediction) continue;
-      expected += prediction.rate;
-      modeled++;
-      if (prediction.source) sourceModeled++;
-      if (prediction.feedback) feedbackModeled++;
-    }
-    return { expected: modeled === people.length ? expected : null, modeled, total: people.length, sourceModeled, feedbackModeled, estimates: estimates2 };
-  };
-  const project = (req, people, needed) => {
-    let expected = 0;
-    let modeled = 0;
-    let feedbackModeled = 0;
-    let sourceModeled = 0;
-    const groups = /* @__PURE__ */ new Map();
-    for (const person of people) {
-      const prediction = estimate(req, person.current, "accepted", person.feedback, person.source);
-      if (!prediction) continue;
-      modeled++;
-      if (prediction.feedback) feedbackModeled++;
-      if (prediction.source) sourceModeled++;
-      expected += prediction.rate;
-      const group = groups.get(prediction.key) || { count: 0, passed: prediction.passed, total: prediction.total };
-      group.count++;
-      groups.set(prediction.key, group);
-    }
-    const arrivals = stages.map((stage, index) => {
-      const eligible = people.filter((person) => stages.indexOf(person.current) >= 0 && stages.indexOf(person.current) < index);
-      let arrivalsExpected = 0;
-      let arrivalsModeled = 0;
-      for (const person of eligible) {
-        const prediction = estimate(req, person.current, stage, person.feedback, person.source);
-        if (prediction) {
-          arrivalsExpected += prediction.rate;
-          arrivalsModeled++;
-        }
-      }
-      return { stage, expected: arrivalsExpected, modeled: arrivalsModeled, eligible: eligible.length };
-    });
-    return {
-      active: people.length,
-      modeled,
-      feedbackModeled,
-      sourceModeled,
-      expectedAcceptances: modeled === people.length ? expected : null,
-      fillProbability: modeled === people.length && needed !== null ? groupedFillProbability([...groups.values()], needed) : null,
-      arrivals
-    };
-  };
-  return { add, estimate, project, yieldTo };
-}
-
-// src/productivity-dashboard/services/openReqPipelineHealth.ts
-function pipelineNotAssessed(remaining, paused = false) {
-  if (paused) return { tone: "neutral", label: "Paused", detail: "Resume the role before assessing coverage." };
-  if (remaining === 0) return { tone: "neutral", label: "No openings to fill", detail: "Review accepted offers and planned starts." };
-  return null;
-}
-function openReqPipelineHealth(projection, remaining, paused = false) {
-  const notAssessed = pipelineNotAssessed(remaining, paused);
-  if (notAssessed) return notAssessed;
-  if (remaining === null || !Number.isSafeInteger(remaining) || remaining < 0 || !projection || projection.modeled !== projection.active || projection.fillProbability === null || !Number.isFinite(projection.fillProbability) || projection.fillProbability < 0 || projection.fillProbability > 1 || projection.expectedAcceptances === null || !Number.isFinite(projection.expectedAcceptances) || projection.expectedAcceptances < 0) {
-    return { tone: "neutral", label: "Needs evidence", detail: "Not enough evidence to assess the full pipeline. Unknown is not a shortfall." };
-  }
-  const probability = projection.fillProbability;
-  const tone = probability >= 0.8 && projection.expectedAcceptances >= remaining ? "success" : probability >= 0.5 ? "warning" : "danger";
-  return {
-    tone,
-    label: tone === "success" ? "Enough if rates hold" : tone === "warning" ? "Pipeline at risk" : "More pipeline needed",
-    detail: `${Math.round(probability * 100)}% modeled chance of filling ${remaining} ${remaining === 1 ? "opening" : "openings"}; \u2248${projection.expectedAcceptances.toFixed(1)} expected acceptances. Conditional on historical rates, not validated confidence or an on-time prediction.`
-  };
-}
-
-// src/productivity-dashboard/services/openReqPipelineEvidence.ts
-var PIPELINE_METRICS = [
-  { value: "current", label: "Current" },
-  { value: "stale", label: "Stale" },
-  { value: "recent", label: "Added in 7 days" }
-];
-var PIPELINE_DETAIL_METRICS = [...PIPELINE_METRICS, { value: "ever", label: "Ever reached" }];
-function transitionValue(stage) {
-  const transition = stage.transition;
-  const rate2 = transition?.resolved ? transition.observed / transition.resolved : transition?.projection && stage.current.length > 0 ? transition.projection.expected === null ? void 0 : transition.projection.expected / stage.current.length : transition?.expected?.rate;
-  return rate2 !== void 0 && Number.isFinite(rate2) && rate2 >= 0 && rate2 <= 1 ? rate2 : void 0;
-}
-function pipelineTransitionRate(stage) {
-  const transition = stage.transition;
-  const rate2 = transitionValue(stage);
-  return { label: rate2 === void 0 ? "\u2014" : rate2 > 0 && rate2 < 0.01 ? "<1%" : rate2 < 1 && rate2 > 0.99 ? ">99%" : `${Math.round(rate2 * 100)}%`, expected: !transition?.resolved && rate2 !== void 0 };
-}
-var twoDecimals = null;
-var TWO_DECIMALS = () => twoDecimals ??= new Intl.NumberFormat(void 0, { maximumFractionDigits: 2 });
-function pipelineTransitionOutlook(stage) {
-  const rate2 = transitionValue(stage);
-  const benchmark = stage.transition?.benchmark;
-  const comparable = benchmark && [benchmark.target, benchmark.minimum].every((value) => Number.isFinite(value) && value >= 0 && value <= 1) && benchmark.minimum <= benchmark.target;
-  const tone = rate2 === void 0 || !stage.transition?.resolved || !comparable ? "neutral" : rate2 >= benchmark.target ? "success" : rate2 >= benchmark.minimum ? "warning" : "danger";
-  const comparison = comparable ? `${Math.round(benchmark.target * 100)}% SLA target \xB7 ${Math.round(benchmark.minimum * 100)}% minimum${stage.transition?.resolved ? ` \xB7 ${tone === "success" ? "At or above target" : tone === "warning" ? "Below target" : "Below minimum"} (${stage.transition.observed}/${stage.transition.resolved} resolved)` : " \xB7 Historical estimate, not an actual result"}` : "No matching SLA target for this transition";
-  const expected = stage.transition?.projection ? stage.transition.projection.expected : rate2 === void 0 ? stage.current.length === 0 ? 0 : null : stage.current.length * rate2;
-  const label = expected === null ? "\u2014" : expected > 0 && expected < 0.01 ? "<0.01" : TWO_DECIMALS().format(expected);
-  return { tone, comparison, expected, label };
-}
-function pipelineStageSignal(stages, index, assessGaps = true) {
-  const stage = stages[index];
-  if (!stage || stage.key === "Other" || !assessGaps) return { tone: "neutral" };
-  const covered = stages.slice(index + 1).find((later) => later.key !== "Other" && later.volume?.health.tone === "success");
-  if (covered) return { tone: "success", covered };
-  if (stage.current.length > 0 || index === 0 && stage.volume) return stage.volume ? { tone: stage.volume.health.tone, volume: stage.volume } : { tone: "neutral" };
-  const gap = shortfallFrom(stages, index);
-  if (!gap) return { tone: "neutral" };
-  for (let earlier = index - 1; earlier >= 0 && stages[earlier].current.length === 0 && stages[earlier].key !== "Other"; earlier--) {
-    if (earlier === 0 || shortfallFrom(stages, earlier)) return { tone: "neutral" };
-  }
-  return { tone: "danger", gap };
-}
-function shortfallFrom(stages, index) {
-  const stage = stages[index];
-  const from = index > 0 ? stages[index - 1] : void 0;
-  if (!stage || stage.key === "Other" || stage.current.length > 0 || !from || from.key === "Other" || from.transition?.destination !== stage.label) return null;
-  const expected = pipelineTransitionOutlook(from).expected;
-  return expected !== null && expected < 1 ? { from, expected } : null;
-}
-function peopleForGreen(p, needed) {
-  if (p === null || needed === null || !(p > 0) || p > 1 || !Number.isSafeInteger(needed) || needed <= 0) return null;
-  for (let n = Math.max(needed, Math.ceil(needed / p)); n <= 1e5; n++) {
-    let below = 0;
-    let logTerm = n * Math.log1p(-p);
-    for (let k = 0; k < needed; k++) {
-      below += Math.exp(logTerm);
-      logTerm += Math.log(n - k) - Math.log(k + 1) + Math.log(p) - Math.log1p(-p);
-    }
-    if (1 - below >= 0.8) return n;
-  }
-  return null;
-}
-var DAY = 864e5;
-var STAGE_RANK = new Map(PIPELINE_STAGES.map((stage, index) => [stage.key, index]));
-var rank = (stage) => STAGE_RANK.get(stage) ?? -1;
-var LATER_STAGES = new Map(PIPELINE_STAGES.map((stage) => [stage.key, PIPELINE_STAGES.filter((other) => rank(other.key) > rank(stage.key))]));
-var TERMINAL_EVENTS = /* @__PURE__ */ new Set(["REJECTION_SENT" /* REJECTION_SENT */, "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */, "OFFER_DECLINED" /* OFFER_DECLINED */]);
-var STAGE_ENTRY_EVENTS = /* @__PURE__ */ new Set(["STAGE_CHANGE" /* STAGE_CHANGE */, "SCREEN_COMPLETED" /* SCREEN_COMPLETED */, "INTERVIEW_COMPLETED" /* INTERVIEW_COMPLETED */, "OFFER_EXTENDED" /* OFFER_EXTENDED */]);
-var POSITIVE_RECOMMENDATIONS = /* @__PURE__ */ new Set(["yes", "strong_yes", "definitely_yes"]);
-var RECOMMENDATIONS = /* @__PURE__ */ new Set([...POSITIVE_RECOMMENDATIONS, "no", "definitely_not", "definitely_no"]);
-var metadata = (event) => {
-  try {
-    const parsed = JSON.parse(event.metadata_json || "{}");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-var parseDate2 = (value) => {
-  if (typeof value !== "string") return null;
-  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
-  return Number.isFinite(parsed.getTime()) ? parsed : null;
-};
-function buildOpenReqPipelineEvidence(requisitions, candidates, events, config, cutoff) {
-  const visibleStages = openReqStageVisibility(requisitions, candidates, events, config, cutoff).filter((stage) => stage.visible);
-  const workflow = visibleStages.filter((stage) => stage.key !== "Other");
-  const nextStage = (source) => workflow.find((stage) => rank(stage.key) > rank(source));
-  const canonicalCache = /* @__PURE__ */ new Map();
-  const canonical = (raw) => {
-    if (!raw) return "Other";
-    const cached = canonicalCache.get(raw);
-    if (cached) return cached;
-    const value = pipelineStage(raw, config);
-    canonicalCache.set(raw, value);
-    return value;
-  };
-  const cutoffTime = cutoff.getTime();
-  const steps = config.interviewSteps;
-  const reqById = new Map(requisitions.map((req) => [req.req_id, req]));
-  const byApplication = /* @__PURE__ */ new Map();
-  const eventIds = /* @__PURE__ */ new Set();
-  for (const event of events) {
-    if (eventIds.has(event.event_id) || !Number.isFinite(event.event_at?.getTime())) continue;
-    eventIds.add(event.event_id);
-    let byCandidate = byApplication.get(event.req_id);
-    if (!byCandidate) {
-      byCandidate = /* @__PURE__ */ new Map();
-      byApplication.set(event.req_id, byCandidate);
-    }
-    const bucket = byCandidate.get(event.candidate_id);
-    if (bucket) bucket.push(event);
-    else byCandidate.set(event.candidate_id, [event]);
-  }
-  const byReq = /* @__PURE__ */ new Map();
-  const seenApplications = /* @__PURE__ */ new Map();
-  const recentStart = cutoffTime - 7 * DAY;
-  const totals = /* @__PURE__ */ new Map();
-  const model = createProjectionModel(PIPELINE_STAGES.map((stage) => stage.key));
-  const transitions = /* @__PURE__ */ new Map();
-  const addOutcome = (cohort, stage, passed) => {
-    const stages = totals.get(cohort) || /* @__PURE__ */ new Map();
-    const count2 = stages.get(stage) || { passed: 0, total: 0 };
-    count2.total++;
-    if (passed) count2.passed++;
-    stages.set(stage, count2);
-    totals.set(cohort, stages);
-  };
-  const outcomeCohorts = /* @__PURE__ */ new Map();
-  const cohortsOf = (req) => {
-    let cohorts = outcomeCohorts.get(req.req_id);
-    if (!cohorts) {
-      const functionName = req.function;
-      const level2 = req.level;
-      cohorts = ["company", `req:${req.req_id}`, ...functionName ? [`function:${functionName}`] : [], ...functionName && level2 ? [`cohort:${JSON.stringify([functionName, level2])}`] : []];
-      outcomeCohorts.set(req.req_id, cohorts);
-    }
-    return cohorts;
-  };
-  const sources = /* @__PURE__ */ new Map();
-  const sourceOf = (candidate) => {
-    let source = sources.get(candidate);
-    if (source === void 0) {
-      source = getNormalizedSource(candidate);
-      sources.set(candidate, source);
-    }
-    return source;
-  };
-  const NO_EVENTS = [];
-  for (const candidate of candidates) {
-    const req = reqById.get(candidate.req_id);
-    if (!req) continue;
-    let seen = seenApplications.get(candidate.req_id);
-    if (!seen) {
-      seen = /* @__PURE__ */ new Set();
-      seenApplications.set(candidate.req_id, seen);
-    }
-    if (seen.has(candidate.candidate_id)) continue;
-    seen.add(candidate.candidate_id);
-    const reviewQueue = isReviewQueue(candidate.req_id, config);
-    const source = sourceOf(candidate);
-    const entries = byApplication.get(candidate.req_id)?.get(candidate.candidate_id) || NO_EVENTS;
-    const reached = /* @__PURE__ */ new Map();
-    const recentEntries = /* @__PURE__ */ new Set();
-    const add = (stage, date) => {
-      if (stage === "Other") return;
-      const previous = reached.get(stage);
-      const first = previous?.first && (!date || previous.first < date) ? previous.first : date;
-      reached.set(stage, { first, recent: !!first && first.getTime() > recentStart });
-    };
-    const offerAcceptedAt = validOperationalDate(candidate.offer_accepted_at, cutoff);
-    if (offerAcceptedAt) add("OFFER" /* OFFER */, null);
-    const acceptanceUndone = candidate.disposition === "Withdrawn" /* Withdrawn */ || candidate.disposition === "Rejected" /* Rejected */;
-    const acceptedAt = acceptanceUndone ? null : offerAcceptedAt;
-    const active = candidate.disposition === "Active" /* Active */ && !acceptedAt;
-    const current = canonical(candidate.current_stage);
-    if (active) add(current, null);
-    const dates = [
-      ["APPLIED" /* APPLIED */, candidate.applied_at],
-      ["SCREEN" /* SCREEN */, candidate.stage_timestamps?.screen_at],
-      ["HM_SCREEN" /* HM_SCREEN */, candidate.stage_timestamps?.hm_screen_at],
-      ["ONSITE" /* ONSITE */, candidate.stage_timestamps?.onsite_at],
-      ["FINAL" /* FINAL */, candidate.stage_timestamps?.final_at],
-      ["OFFER" /* OFFER */, candidate.offer_extended_at]
-    ];
-    for (const [stage, date] of dates) {
-      const valid = validOperationalDate(date, cutoff);
-      if (valid) add(stage, valid);
-    }
-    let nextInterview = null;
-    let plannedStart = null;
-    let terminalEventTime = -Infinity;
-    let declinedEventTime = -Infinity;
-    let withdrewEventTime = -Infinity;
-    const scorecards = [];
-    for (const event of entries) {
-      if (event.event_type === "INTERVIEW_SCHEDULED" /* INTERVIEW_SCHEDULED */) {
-        if (isNoScorecardStepEvent(event, steps)) continue;
-        const status = metadata(event).status;
-        if (active && event.event_at > cutoff && rank(canonical(event.to_stage)) >= rank(current) && status !== "cancelled" && status !== "canceled" && !metadata(event).cancelled_at && (!nextInterview || event.event_at < nextInterview.at)) {
-          nextInterview = { at: event.event_at, stage: canonical(event.to_stage), eventId: event.event_id };
-        }
-        continue;
-      }
-      if (event.event_type === "FEEDBACK_SUBMITTED" /* FEEDBACK_SUBMITTED */) {
-        const value = metadata(event);
-        const recommendation = value.overall_recommendation;
-        if (RECOMMENDATIONS.has(String(recommendation)) && !isNoScorecardStepEvent(event, steps)) {
-          const stage = canonical(event.to_stage);
-          scorecards.push({ stage, stageRank: rank(stage), at: event.event_at.getTime(), key: `${stage}:${String(value.interviewer_id || event.actor_user_id || event.event_id)}`, positive: POSITIVE_RECOMMENDATIONS.has(String(recommendation)) });
-        }
-      }
-      if (!validOperationalDate(event.event_at, cutoff)) continue;
-      if (event.event_type === "STAGE_CHANGE" /* STAGE_CHANGE */ && event.from_stage && event.from_stage !== event.to_stage && event.event_at.getTime() > recentStart) recentEntries.add(canonical(event.to_stage));
-      if (event.event_type === "OFFER_DECLINED" /* OFFER_DECLINED */) declinedEventTime = Math.max(declinedEventTime, event.event_at.getTime());
-      if (event.event_type === "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */) withdrewEventTime = Math.max(withdrewEventTime, event.event_at.getTime());
-      if (TERMINAL_EVENTS.has(event.event_type)) terminalEventTime = Math.max(terminalEventTime, event.event_at.getTime());
-      if (STAGE_ENTRY_EVENTS.has(event.event_type)) add(canonical(event.to_stage), event.event_at);
-      if (acceptedAt && event.event_type === "OFFER_ACCEPTED" /* OFFER_ACCEPTED */ && event.event_at.getTime() === acceptedAt.getTime()) plannedStart = parseDate2(metadata(event).planned_start_at);
-    }
-    if (acceptedAt && !plannedStart && candidate.planned_start_at && Number.isFinite(candidate.planned_start_at.getTime())) plannedStart = candidate.planned_start_at;
-    const entry = currentOperationalStageEntry(candidate, entries, cutoff);
-    if (active && entry) add(current, entry);
-    if (active && entry && entry.getTime() > recentStart) recentEntries.add(current);
-    for (const stage of recentEntries) {
-      const visit = reached.get(stage);
-      if (visit) visit.recent = true;
-    }
-    const observed = reached.get(current)?.first;
-    const offerSent = validOperationalDate(candidate.offer_extended_at, cutoff);
-    const journey = {
-      candidate,
-      current,
-      active,
-      reached,
-      ageDays: entry ? calendarDays(cutoff, entry) : null,
-      stageEnteredAt: entry ?? null,
-      observedAgeDays: observed ? calendarDays(cutoff, observed) : null,
-      offerAgeDays: offerSent ? calendarDays(cutoff, offerSent) : null,
-      nextInterview,
-      acceptedAt,
-      plannedStart,
-      outcomes: /* @__PURE__ */ new Map()
-    };
-    const companyClosed = candidate.disposition === "Rejected" /* Rejected */ || candidate.disposition === "Transferred" /* Transferred */;
-    journey.declinedAt = companyClosed ? null : validOperationalDate(candidate.offer_declined_at, cutoff) || (Number.isFinite(declinedEventTime) ? new Date(declinedEventTime) : null);
-    journey.withdrewAt = companyClosed || journey.declinedAt ? null : validOperationalDate(candidate.withdrawn_at, cutoff) || (Number.isFinite(withdrewEventTime) ? new Date(withdrewEventTime) : null);
-    const terminal = validOperationalDate(candidate.rejected_at, cutoff) || validOperationalDate(candidate.withdrawn_at, cutoff) || validOperationalDate(candidate.offer_declined_at, cutoff) || (Number.isFinite(terminalEventTime) ? new Date(terminalEventTime) : null);
-    const reviewersBefore = (stage, before) => {
-      if (!scorecards.length) return [];
-      const beforeTime = before.getTime();
-      const stageRank = rank(stage);
-      const reviewers = /* @__PURE__ */ new Map();
-      for (const card of scorecards) {
-        if (card.at >= beforeTime || card.at > cutoffTime || card.stageRank < 0 || card.stageRank > stageRank) continue;
-        if ((reviewers.get(card.key)?.at || 0) < card.at) reviewers.set(card.key, { at: card.at, positive: card.positive });
-      }
-      return [...reviewers.values()];
-    };
-    const feedbackBefore = (stage, before) => {
-      const values = reviewersBefore(stage, before);
-      return !values.length ? "none" : values.every((value) => value.positive) ? "positive" : values.every((value) => !value.positive) ? "negative" : "mixed";
-    };
-    const reviewersNow = reviewersBefore(current, new Date(cutoffTime + 1));
-    journey.feedback = !reviewersNow.length ? "none" : reviewersNow.every((value) => value.positive) ? "positive" : reviewersNow.every((value) => !value.positive) ? "negative" : "mixed";
-    const reviewersAll = reviewersBefore("OFFER" /* OFFER */, new Date(cutoffTime + 1));
-    journey.votes = { yes: reviewersAll.filter((value) => value.positive).length, no: reviewersAll.filter((value) => !value.positive).length };
-    const outcomeAt = acceptedAt || (!active ? terminal : null);
-    if (outcomeAt && !reviewQueue) for (const [stage, visit] of reached) {
-      if (!visit.first || visit.first > outcomeAt) continue;
-      const later = [...reached].filter(([destination, entry2]) => rank(destination) > rank(stage) && entry2.first && entry2.first >= visit.first && entry2.first <= outcomeAt);
-      const exit = later.reduce((earliest, [, entry2]) => entry2.first < earliest ? entry2.first : earliest, outcomeAt);
-      const feedback = feedbackBefore(stage, exit);
-      model.add(req, stage, "accepted", feedback, !!acceptedAt, source);
-      for (const destination of LATER_STAGES.get(stage) || []) model.add(req, stage, destination.key, feedback, !!acceptedAt || later.some(([reachedStage]) => rank(reachedStage) >= rank(destination.key)), source);
-    }
-    const kept = req.status === "Open" /* Open */ || req.status === "OnHold" /* OnHold */;
-    for (const [stage, visit] of reached) {
-      if (!visit.first) continue;
-      const destination = nextStage(stage)?.key;
-      const progressed = [...reached].some(([other, entry2]) => rank(other) > rank(stage) && entry2.first && entry2.first >= visit.first);
-      const acceptedAfter = !!acceptedAt && acceptedAt >= visit.first;
-      const furthest = ![...reached].some(([other, entry2]) => rank(other) > rank(stage) && entry2.first);
-      const knownExit = !progressed && !acceptedAfter && furthest && hasLeftPipeline(candidate);
-      if (!progressed && !acceptedAfter && !knownExit && (!terminal || terminal < visit.first || active)) continue;
-      const reachedNext = !!destination && !!reached.get(destination)?.first && reached.get(destination).first >= visit.first;
-      const passed = destination ? reachedNext || progressed || acceptedAfter : !!acceptedAt;
-      if (kept) (journey.transitionOutcomes ??= /* @__PURE__ */ new Map()).set(stage, reachedNext || !destination && passed ? "reached" : progressed || acceptedAfter ? "skipped" : "exited");
-      const own = transitions.get(candidate.req_id) || /* @__PURE__ */ new Map();
-      const count2 = own.get(stage) || { passed: 0, total: 0 };
-      count2.total++;
-      if (passed) count2.passed++;
-      own.set(stage, count2);
-      transitions.set(candidate.req_id, own);
-    }
-    for (const [stage, visit] of reached) {
-      if (!visit.first) continue;
-      const passed = !!acceptedAt && acceptedAt >= visit.first || [...reached].some(([other, destination]) => rank(other) > rank(stage) && !!destination.first && destination.first >= visit.first);
-      if (!passed && (!terminal || terminal < visit.first)) continue;
-      journey.outcomes.set(stage, passed);
-      if (reviewQueue) continue;
-      for (const cohort of cohortsOf(req)) addOutcome(cohort, stage, passed);
-    }
-    if (req.status === "Open" /* Open */ || req.status === "OnHold" /* OnHold */) {
-      const bucket = byReq.get(candidate.req_id);
-      if (bucket) bucket.push(journey);
-      else byReq.set(candidate.req_id, [journey]);
-    }
-  }
-  const baseline = buildOperationalStageBaselines(hiringRequisitions(requisitions, config), events, cutoff);
-  const ratio = openReqThresholds(config.openReqThresholds).stageAgeRatio;
-  const cache = /* @__PURE__ */ new Map();
-  const evidenceFor = (row) => {
-    const reviewQueue = isReviewQueue(row.req.req_id, config);
-    const cached = cache.get(row.req.req_id);
-    if (cached) return cached;
-    const journeys = [...byReq.get(row.req.req_id) || []].sort((first, second) => (second.ageDays ?? second.observedAgeDays ?? -1) - (first.ageDays ?? first.observedAgeDays ?? -1) || first.candidate.candidate_id.localeCompare(second.candidate.candidate_id));
-    const stages = [...PIPELINE_STAGES, { key: "Other", label: "Unmapped" }].map((stage) => {
-      const current = journeys.filter((journey) => journey.active && journey.current === stage.key);
-      if (!reviewQueue) for (const journey of current) {
-        const found = baseline(row.req, journey.candidate.current_stage);
-        journey.stageBaseline = found ? { medianDays: found.medianDays, sampleSize: found.sampleSize, cohort: found.cohort } : null;
-        if (stage.key !== "Other" && rank(stage.key) < rank("OFFER" /* OFFER */)) journey.offerChance = model.estimate(row.req, stage.key, "OFFER" /* OFFER */, journey.feedback || "none", sourceOf(journey.candidate));
-      }
-      const ever = journeys.filter((journey) => journey.reached.has(stage.key));
-      const assessed = reviewQueue ? [] : current.filter((journey) => journey.ageDays !== null && (baseline(row.req, journey.candidate.current_stage)?.medianDays || 0) > 0);
-      const resolved = journeys.filter((journey) => journey.outcomes.has(stage.key));
-      const own = totals.get(`req:${row.req.req_id}`)?.get(stage.key);
-      const destination = nextStage(stage.key);
-      const benchmark = stage.key === "ONSITE" /* ONSITE */ || destination?.key !== PIPELINE_STAGES[rank(stage.key) + 1]?.key ? void 0 : config.pipelineBenchmarks?.stages.find((item) => item.stage === stage.key);
-      let expected = null;
-      const matchedCohort = row.req.function && row.req.level ? `cohort:${JSON.stringify([row.req.function, row.req.level])}` : null;
-      for (const cohort of [...matchedCohort ? [matchedCohort] : [], ...row.req.function ? [`function:${row.req.function}`] : [], "company"]) {
-        const count2 = totals.get(cohort)?.get(stage.key);
-        const total = (count2?.total || 0) - (own?.total || 0);
-        if (total >= 30) {
-          expected = { rate: ((count2?.passed || 0) - (own?.passed || 0)) / total, sample: total, cohort: cohort === "company" ? "Company history" : cohort === matchedCohort ? `${row.req.function} \xB7 ${row.req.level} history` : `${row.req.function} history` };
-          break;
-        }
-      }
-      let volume;
-      if (!reviewQueue && stage.key !== "Other" && (current.length > 0 || stage.key === PIPELINE_STAGES[0].key)) {
-        const projection = model.project(row.req, current.map((journey) => ({ current: journey.current, feedback: journey.feedback || "none", source: sourceOf(journey.candidate) })), row.remaining);
-        const perPerson = current.length > 0 ? projection.expectedAcceptances === null ? null : projection.expectedAcceptances / current.length : model.project(row.req, [{ current: stage.key, feedback: "none" }], row.remaining).expectedAcceptances;
-        volume = { projection, health: openReqPipelineHealth(projection, row.remaining, row.condition === "Paused"), needed: row.remaining, perPerson, greenAt: peopleForGreen(perPerson, row.remaining) };
-      }
-      return {
-        ...stage,
-        volume,
-        current,
-        ever,
-        recent: ever.filter((journey) => journey.reached.get(stage.key)?.recent),
-        assessed: assessed.length,
-        stale: row.condition === "Paused" ? [] : assessed.filter((journey) => !journey.nextInterview && journey.ageDays > baseline(row.req, journey.candidate.current_stage).medianDays * ratio),
-        scheduled: current.filter((journey) => journey.nextInterview).length,
-        resolved,
-        passed: resolved.filter((journey) => journey.outcomes.get(stage.key)).length,
-        expected: reviewQueue ? null : expected,
-        transition: reviewQueue || stage.key === "Other" ? void 0 : {
-          destination: destination?.label || "Accepted",
-          observed: transitions.get(row.req.req_id)?.get(stage.key)?.passed || 0,
-          resolved: transitions.get(row.req.req_id)?.get(stage.key)?.total || 0,
-          expected: model.estimate(row.req, stage.key, destination?.key || "accepted"),
-          benchmark: benchmark ? { target: benchmark.targetPassRate, minimum: benchmark.minPassRate } : null,
-          projection: model.yieldTo(row.req, current.map((journey) => ({ current: journey.current, feedback: journey.feedback || "none", source: sourceOf(journey.candidate) })), destination?.key || "accepted")
-        }
-      };
-    });
-    const startPriority = (journey) => journey.plannedStart ? journey.plannedStart > cutoff ? 0 : 2 : 1;
-    const accepted = journeys.filter((journey) => journey.acceptedAt).sort((first, second) => startPriority(first) - startPriority(second) || (first.plannedStart && second.plannedStart ? first.plannedStart.getTime() - second.plannedStart.getTime() : second.acceptedAt.getTime() - first.acceptedAt.getTime()));
-    const result = {
-      reqId: row.req.req_id,
-      staleRatio: ratio,
-      stages,
-      visibleStageKeys: visibleStages.map((stage) => stage.key),
-      accepted,
-      declined: journeys.filter((journey) => journey.declinedAt),
-      withdrew: journeys.filter((journey) => journey.withdrewAt),
-      upcomingStarts: accepted.filter((journey) => journey.plannedStart && journey.plannedStart > cutoff),
-      projection: reviewQueue ? void 0 : model.project(row.req, journeys.filter((journey) => journey.active).map((journey) => ({ current: journey.current, feedback: journey.feedback || "none", source: sourceOf(journey.candidate) })), row.remaining)
-    };
-    cache.set(row.req.req_id, result);
-    return result;
-  };
-  return Object.assign(evidenceFor, { visibleStages });
-}
-var STAGE_LABEL = new Map(PIPELINE_STAGES.map((stage) => [stage.key, stage.label]));
-
 // src/productivity-dashboard/services/openReqPipelineExplain.ts
 var percentOf = (value) => value === null ? "\u2014" : value > 0 && value < 0.01 ? `${(value * 100).toFixed(1)}%` : `${Math.round(value * 100)}%`;
 var openingsOf2 = (needed) => needed === null ? "the openings" : `${needed.toLocaleString()} ${needed === 1 ? "opening" : "openings"}`;
@@ -13697,7 +14432,7 @@ function stageVolumeSentence(stage, signal) {
   if (signal.covered?.volume) {
     const by = signal.covered;
     const volume2 = by.volume;
-    return `Covered: the ${peopleOf(by.current.length)} in ${by.label} alone are enough to fill ${openingsOf2(volume2.needed)} (${percentOf(volume2.projection.fillProbability)} modelled chance, about ${(volume2.projection.expectedAcceptances ?? 0).toFixed(1)} expected accepted offers). No more pipeline is needed in ${stage.label}.`;
+    return `Covered: the ${peopleOf(by.current.length)} in ${by.label} alone look like enough to fill ${openingsOf2(volume2.needed)} (${percentOf(volume2.projection.fillProbability)} modelled chance, about ${(volume2.projection.expectedAcceptances ?? 0).toFixed(1)} expected accepted offers) if rates hold. Keep sourcing until an offer is accepted.`;
   }
   const volume = signal.volume;
   if (!volume) return null;
@@ -13752,6 +14487,13 @@ function buildSharedPipelineView(rows, evidenceFor, isReviewQueue2 = () => false
 }
 
 // src/productivity-dashboard/services/headcountKind.ts
+var HEADCOUNT_KIND_ORDER = ["New", "Backfill", "Unbudgeted", "Unspecified"];
+var HEADCOUNT_GROUP_LABEL = {
+  New: "New positions",
+  Backfill: "Backfills",
+  Unbudgeted: "Unbudgeted positions",
+  Unspecified: "Unspecified"
+};
 var HEADCOUNT_TYPES = new Set(Object.values(HeadcountType));
 function typedHeadcount(req) {
   const saved = req.raw_data?.headcount_type;
@@ -13818,7 +14560,7 @@ function startsAfterToday(start, today) {
   return day > new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
 }
 function startDayKey(day) {
-  const pad = (n) => String(n).padStart(2, "0");
+  const pad = (n2) => String(n2).padStart(2, "0");
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 }
 
@@ -14052,7 +14794,7 @@ function buildLeaderView(inputs) {
     return priority[first.status] - priority[second.status] || (second.daysOpen ?? -1) - (first.daysOpen ?? -1) || first.title.localeCompare(second.title);
   });
   clusterFeederReqs(roles);
-  const counted = roles.filter((role) => role.status !== "Paused");
+  const counted2 = roles.filter((role) => role.status !== "Paused");
   const countedRows = rows.filter((row) => row.condition !== "Paused");
   const isFeeder = (role) => role.feederOf !== null;
   let pipelineView = {};
@@ -14142,10 +14884,10 @@ function buildLeaderView(inputs) {
     return { ...row, extendedAt, daysWaiting: Math.max(0, calendarDays(asOf, extendedAt)) };
   }).sort((first, second) => first.extendedAt.getTime() - second.extendedAt.getTime());
   const pendingStartRows = pendingStarts.map(({ candidate, startsOn }) => ({ ...roleRow(reqByIdAll.get(candidate.req_id), candidate.req_id), startsOn }));
-  const daysOpenValues = counted.map((role) => role.daysOpen).filter((value) => value !== null);
+  const daysOpenValues = counted2.map((role) => role.daysOpen).filter((value) => value !== null);
   const teamMap = /* @__PURE__ */ new Map();
   const teamOf = (req) => req?.business_unit?.trim() || NO_TEAM;
-  for (const role of counted) {
+  for (const role of counted2) {
     const bucket = teamMap.get(role.team) ?? { roles: [], hires: [] };
     bucket.roles.push(role);
     teamMap.set(role.team, bucket);
@@ -14184,7 +14926,7 @@ function buildLeaderView(inputs) {
     };
   }).sort((first, second) => second.openRoles - first.openRoles || second.hires - first.hires || first.team.localeCompare(second.team));
   const recruiterMap = /* @__PURE__ */ new Map();
-  for (const role of counted) {
+  for (const role of counted2) {
     if (!role.recruiterId) continue;
     const entry = recruiterMap.get(role.recruiterId) ?? { id: role.recruiterId, name: role.recruiterName, openRoles: 0, remaining: null, needsAttention: 0, active: 0, teams: [], reqIds: [] };
     entry.openRoles += 1;
@@ -14216,7 +14958,7 @@ function buildLeaderView(inputs) {
       const owners = openReqManagerIds(req).ids;
       return owners.find((managerId) => managerId === req.hiring_manager_id && nodeOfManager.has(managerId)) ?? owners.filter((managerId) => nodeOfManager.has(managerId)).sort()[0] ?? null;
     };
-    for (const role of counted) bucketFor(managerFor(role.reqId)).roles.push(role);
+    for (const role of counted2) bucketFor(managerFor(role.reqId)).roles.push(role);
     for (const hire of hires) bucketFor(managerFor(hire.req_id)).hires.push(hire);
     const childrenOf = /* @__PURE__ */ new Map();
     for (const node of nodes) {
@@ -14296,11 +15038,11 @@ function buildLeaderView(inputs) {
       momentum[offerIndex].offerIds.push(candidate.candidate_id);
     }
   }
-  const attention = counted.filter((role) => role.status === "Needs attention");
+  const attention = counted2.filter((role) => role.status === "Needs attention");
   const paused = roles.filter((role) => role.status === "Paused");
-  const feederRoles = counted.filter(isFeeder);
-  const postingKnown = counted.some((role) => role.posted.careers !== null);
-  const known = counted.filter((role) => role.remaining !== null);
+  const feederRoles = counted2.filter(isFeeder);
+  const postingKnown = counted2.some((role) => role.posted.careers !== null);
+  const known = counted2.filter((role) => role.remaining !== null);
   const rowById = /* @__PURE__ */ new Map();
   for (const row of rows) if (!rowById.has(row.req.req_id)) rowById.set(row.req.req_id, row);
   return {
@@ -14309,15 +15051,15 @@ function buildLeaderView(inputs) {
     scope,
     summary: {
       // Roles the ATS marks Open. On-hold roles are in `paused`, not here.
-      openRoles: counted.length,
+      openRoles: counted2.length,
       remaining: known.length ? known.reduce((sum, role) => sum + (role.remaining ?? 0), 0) : null,
       remainingKnown: known.length,
       needsAttention: attention.length,
       paused: paused.length,
       feeders: feederRoles.length,
-      feederParents: counted.filter((role) => role.feederReqIds.length > 0).length,
-      postedCareers: postingKnown ? counted.filter((role) => role.posted.careers === true).length : null,
-      active: counted.reduce((sum, role) => sum + role.active, 0),
+      feederParents: counted2.filter((role) => role.feederReqIds.length > 0).length,
+      postedCareers: postingKnown ? counted2.filter((role) => role.posted.careers === true).length : null,
+      active: counted2.reduce((sum, role) => sum + role.active, 0),
       hires: hires.length,
       offersPending: offersPending.length,
       pendingStarts: recordsStartDates ? pendingStarts.length : null,
@@ -14340,10 +15082,10 @@ function buildLeaderView(inputs) {
     offersOut: offersOutRows,
     pendingStarts: pendingStartRows,
     ids: {
-      openReqIds: counted.map((role) => role.reqId),
+      openReqIds: counted2.map((role) => role.reqId),
       attentionReqIds: attention.map((role) => role.reqId),
       pausedReqIds: paused.map((role) => role.reqId),
-      activeCandidateIds: counted.flatMap((role) => role.candidateIds),
+      activeCandidateIds: counted2.flatMap((role) => role.candidateIds),
       hireIds: hires.map((hire) => hire.candidate_id),
       offerPendingIds: offersPending.map((candidate) => candidate.candidate_id),
       ttfHireIds: ttfHires.map((hire) => hire.candidate_id),
@@ -14369,8 +15111,8 @@ function stripLeaderViewIds(pack) {
 }
 
 // src/productivity-dashboard/services/liveLeaderView.ts
-function liveConfig(stored) {
-  const saved = stored ?? {};
+function liveConfig(stored2) {
+  const saved = stored2 ?? {};
   const config = { ...DEFAULT_CONFIG };
   for (const [key, value] of Object.entries(saved)) {
     if (value === null || value === void 0) continue;
@@ -14384,7 +15126,7 @@ function liveConfig(stored) {
 
 // src/shared/prepareOrgRows.ts
 function applyDataBoundary(rows, config, sources) {
-  const present = withoutRemovedApplications(rows);
+  const present = withoutUndoneOffers(withoutRemovedApplications(rows));
   const bookedKits = bookedKitsOf(present.events);
   const hiring = withoutReviewQueues(present, reviewQueueIds(config));
   return { ...applySourceFilter(hiring, sources), bookedKits };
@@ -14419,6 +15161,12 @@ var DEFAULT_HM_RULES = {
   minSampleSize: 5,
   // Minimum HMs in cohort for peer comparison (else relax cohort keys)
   minCohortSize: 5
+};
+var PENDING_ACTION_SUGGESTIONS = {
+  FEEDBACK_DUE: "Submit interview feedback for this candidate.",
+  REVIEW_DUE: "Review this candidate and decide whether to move forward or reject.",
+  SCREEN_DECISION_DUE: "The hiring-manager screen is done and the scorecard is in. Decide whether to advance to interviews or reject.",
+  DECISION_DUE: "Make a final hiring decision for this candidate."
 };
 
 // src/productivity-dashboard/services/complexityScoring.ts
@@ -14619,14 +15367,14 @@ function calculateHMFrictionMetrics(requisitions, events, users, filter, config,
   }
   const closedApplications = new Set((candidates ?? []).filter((c) => !isOpenApplication(c)).map((c) => `${c.candidate_id}:${c.req_id}`));
   const interviewSteps = config?.interviewSteps;
-  let scorecardAnswers = null;
+  let scorecardAnswers2 = null;
   const scorecardAnswerOf = (interview) => {
-    if (!scorecardAnswers) {
+    if (!scorecardAnswers2) {
       const ignored = (e) => (e.event_type === "INTERVIEW_COMPLETED" /* INTERVIEW_COMPLETED */ || e.event_type === "FEEDBACK_SUBMITTED" /* FEEDBACK_SUBMITTED */) && isNoScorecardStepEvent(e, interviewSteps);
       const matchable = events.some(ignored) ? events.filter((e) => !ignored(e)) : events;
-      scorecardAnswers = assignFeedbackByApplication(matchable);
+      scorecardAnswers2 = assignFeedbackByApplication(matchable);
     }
-    return scorecardAnswers.get(interview);
+    return scorecardAnswers2.get(interview);
   };
   const heldByReq = /* @__PURE__ */ new Map();
   for (const h of hmHeldInterviewsOf(hmInterviewSourceOf(
@@ -14887,21 +15635,1057 @@ function calculateDataHealth(requisitions, candidates, events, users, config) {
   };
 }
 
-// src/productivity-dashboard/services/openReqBuild.ts
-function buildOpenReqStatusInventory(rows, config, cutoff) {
-  const hiringReqs = hiringRequisitions(rows.requisitions, config);
-  return addStageAgeSignals(
-    buildOpenReqInventory(rows.requisitions, rows.candidates, rows.events, config, cutoff),
-    () => buildOperationalStageBaselines(hiringReqs, rows.events, cutoff),
-    openReqThresholds(config.openReqThresholds).stageAgeRatio,
-    { events: rows.events, cutoff }
-  );
+// src/productivity-dashboard/config/hmStageTaxonomy.ts
+var STAGE_TO_BUCKET_MAP = [
+  // Early stages - not yet with HM
+  { stage: "LEAD" /* LEAD */, bucket: "OTHER" /* OTHER */, isTerminal: false },
+  { stage: "APPLIED" /* APPLIED */, bucket: "OTHER" /* OTHER */, isTerminal: false },
+  { stage: "SCREEN" /* SCREEN */, bucket: "OTHER" /* OTHER */, isTerminal: false },
+  // HM Review - candidates submitted to HM for review
+  { stage: "HM_SCREEN" /* HM_SCREEN */, bucket: "HM_REVIEW" /* HM_REVIEW */, isTerminal: false },
+  // Interview decision - candidates approved for interviews
+  { stage: "ONSITE" /* ONSITE */, bucket: "HM_INTERVIEW_DECISION" /* HM_INTERVIEW_DECISION */, isTerminal: false },
+  // Feedback/Final decision - post-interview
+  { stage: "FINAL" /* FINAL */, bucket: "HM_FINAL_DECISION" /* HM_FINAL_DECISION */, isTerminal: false },
+  // Offer decision
+  { stage: "OFFER" /* OFFER */, bucket: "OFFER_DECISION" /* OFFER_DECISION */, isTerminal: false },
+  // Terminal states
+  { stage: "HIRED" /* HIRED */, bucket: "DONE" /* DONE */, isTerminal: true },
+  { stage: "REJECTED" /* REJECTED */, bucket: "DONE" /* DONE */, isTerminal: true },
+  { stage: "WITHDREW" /* WITHDREW */, bucket: "DONE" /* DONE */, isTerminal: true }
+];
+var BUCKET_LOOKUP = new Map(
+  STAGE_TO_BUCKET_MAP.map((m) => [m.stage, m.bucket])
+);
+var TERMINAL_STAGES2 = new Set(
+  STAGE_TO_BUCKET_MAP.filter((m) => m.isTerminal).map((m) => m.stage)
+);
+function getBucketForStage(canonicalStage) {
+  if (!canonicalStage) return "OTHER" /* OTHER */;
+  return BUCKET_LOOKUP.get(canonicalStage) ?? "OTHER" /* OTHER */;
 }
-function buildOpenReqStatus(rows, config, cutoff) {
+function isTerminalStage2(canonicalStage) {
+  if (!canonicalStage) return false;
+  return TERMINAL_STAGES2.has(canonicalStage);
+}
+var BUCKET_METADATA = {
+  ["OTHER" /* OTHER */]: {
+    label: "Pre-HM Stages",
+    shortLabel: "Early",
+    description: "Candidates not yet submitted to hiring manager",
+    color: "#6c757d",
+    order: 0
+  },
+  ["HM_REVIEW" /* HM_REVIEW */]: {
+    label: "HM Review",
+    shortLabel: "Review",
+    description: "Candidates awaiting hiring manager review",
+    color: "#0d6efd",
+    order: 1
+  },
+  ["HM_INTERVIEW_DECISION" /* HM_INTERVIEW_DECISION */]: {
+    label: "Interview Decision",
+    shortLabel: "Interview",
+    description: "Candidates in interview process",
+    color: "#6610f2",
+    order: 2
+  },
+  ["HM_FEEDBACK" /* HM_FEEDBACK */]: {
+    label: "Feedback Due",
+    shortLabel: "Feedback",
+    description: "Interviews completed, awaiting feedback",
+    color: "#fd7e14",
+    order: 3
+  },
+  ["HM_FINAL_DECISION" /* HM_FINAL_DECISION */]: {
+    label: "Final Decision",
+    shortLabel: "Decision",
+    description: "Final round complete, decision pending",
+    color: "#dc3545",
+    order: 4
+  },
+  ["OFFER_DECISION" /* OFFER_DECISION */]: {
+    label: "Offer Stage",
+    shortLabel: "Offer",
+    description: "Offer extended or pending acceptance",
+    color: "#198754",
+    order: 5
+  },
+  ["DONE" /* DONE */]: {
+    label: "Complete",
+    shortLabel: "Done",
+    description: "Hired, rejected, or withdrew",
+    color: "#20c997",
+    order: 6
+  }
+};
+var CANONICAL_STAGE_ORDER = {
+  ["LEAD" /* LEAD */]: 0,
+  ["APPLIED" /* APPLIED */]: 1,
+  ["SCREEN" /* SCREEN */]: 2,
+  ["HM_SCREEN" /* HM_SCREEN */]: 3,
+  ["ONSITE" /* ONSITE */]: 4,
+  ["FINAL" /* FINAL */]: 5,
+  ["OFFER" /* OFFER */]: 6,
+  ["HIRED" /* HIRED */]: 7,
+  ["REJECTED" /* REJECTED */]: -1,
+  // Terminal states don't count for "furthest"
+  ["WITHDREW" /* WITHDREW */]: -1
+};
+
+// src/productivity-dashboard/services/hmFactTables.ts
+var CALENDAR_STAGE_SET = new Set(CALENDAR_STAGES);
+function synthesizeUsersFromReqs(requisitions, existingUsers) {
+  if (existingUsers.length > 0) {
+    return existingUsers;
+  }
+  const userMap = /* @__PURE__ */ new Map();
+  for (const req of requisitions) {
+    if (req.hiring_manager_id && !userMap.has(req.hiring_manager_id)) {
+      userMap.set(req.hiring_manager_id, {
+        user_id: req.hiring_manager_id,
+        // Convert ID to readable name: "jane_doe_abc1" -> "Jane Doe Abc1"
+        name: req.hiring_manager_id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        role: "HiringManager" /* HiringManager */,
+        team: req.function || null,
+        manager_user_id: null,
+        email: null
+      });
+    }
+  }
+  for (const req of requisitions) {
+    if (req.recruiter_id && !userMap.has(req.recruiter_id)) {
+      userMap.set(req.recruiter_id, {
+        user_id: req.recruiter_id,
+        name: req.recruiter_id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        role: "Recruiter" /* Recruiter */,
+        team: "TA Team",
+        manager_user_id: null,
+        email: null
+      });
+    }
+  }
+  return Array.from(userMap.values());
+}
+function buildHMFactTables(requisitions, candidates, events, users, stageMappingConfig, asOfDate = /* @__PURE__ */ new Date(), stageEntryEvents = events, scorecardEvents = stageEntryEvents, interviews) {
+  const effectiveUsers = synthesizeUsersFromReqs(requisitions, users);
+  const userMap = new Map(effectiveUsers.map((u) => [u.user_id, u]));
+  const reqFacts = buildReqFacts(requisitions, userMap, asOfDate);
+  const reqFactMap = new Map(reqFacts.map((r) => [r.req_id, r]));
+  const interviewDigest = interviews?.digest ?? hmInterviewDigestOf(hmInterviewSourceOf(
+    interviews?.classification,
+    scorecardEvents,
+    interviews?.candidates ?? candidates,
+    asOfDate,
+    interviews?.rules ?? {}
+  ));
+  const ignoredStepIds = ignoredStepIdsOf(interviews?.rules?.interviewSteps, [scorecardEvents, stageEntryEvents, events]);
+  const candidateFacts = buildCandidateFacts(
+    candidates,
+    stageEntryEvents,
+    reqFactMap,
+    userMap,
+    stageMappingConfig,
+    asOfDate,
+    interviewDigest,
+    ignoredStepIds
+  );
+  const eventFacts = buildEventFacts(
+    events,
+    candidates,
+    reqFactMap,
+    userMap,
+    stageMappingConfig
+  );
+  if (ignoredStepIds) {
+    for (const fact of eventFacts) if (ignoredStepIds.has(fact.event_id)) fact.ignoredStep = true;
+  }
+  const fullAnswers = assignFeedbackByApplication(ignoredStepIds ? scorecardEvents.filter((e) => !ignoredStepIds.has(e.event_id)) : scorecardEvents);
+  const scorecardAnswers2 = /* @__PURE__ */ new Map();
+  eventFacts.forEach((fact, index) => {
+    const answer = fullAnswers.get(events[index]);
+    if (answer) scorecardAnswers2.set(fact, answer);
+  });
   return {
-    inventory: buildOpenReqStatusInventory(rows, config, cutoff),
-    pipelineEvidence: buildOpenReqPipelineEvidence(rows.requisitions, rows.candidates, rows.events, config, cutoff)
+    reqFacts,
+    candidateFacts,
+    eventFacts,
+    asOfDate,
+    scorecardAnswers: scorecardAnswers2,
+    heldInterviewAtByReq: heldInterviewAtByReqOf(interviewDigest, events, asOfDate)
   };
+}
+var INTERVIEW_RECORD_TYPES = /* @__PURE__ */ new Set([
+  "INTERVIEW_COMPLETED" /* INTERVIEW_COMPLETED */,
+  "SCREEN_COMPLETED" /* SCREEN_COMPLETED */,
+  "INTERVIEW_SCHEDULED" /* INTERVIEW_SCHEDULED */,
+  "FEEDBACK_SUBMITTED" /* FEEDBACK_SUBMITTED */
+]);
+var IGNORED_STEP_TYPES = /* @__PURE__ */ new Set([
+  "INTERVIEW_SCHEDULED" /* INTERVIEW_SCHEDULED */,
+  "INTERVIEW_COMPLETED" /* INTERVIEW_COMPLETED */,
+  "FEEDBACK_SUBMITTED" /* FEEDBACK_SUBMITTED */
+]);
+function ignoredStepIdsOf(steps, lists) {
+  if (!steps) return null;
+  const ids = /* @__PURE__ */ new Set();
+  for (const list of new Set(lists)) {
+    for (const e of list) if (IGNORED_STEP_TYPES.has(e.event_type) && isNoScorecardStepEvent(e, steps)) ids.add(e.event_id);
+  }
+  return ids.size > 0 ? ids : null;
+}
+function heldInterviewAtByReqOf(digest, events, asOfDate) {
+  const inScope = /* @__PURE__ */ new Set();
+  for (const e of events) if (INTERVIEW_RECORD_TYPES.has(e.event_type)) inScope.add(e.event_id);
+  const latestMs = /* @__PURE__ */ new Map();
+  const cap = asOfDate.getTime();
+  for (const h of digest.hmHeld) {
+    if (!inScope.has(h.eventId)) continue;
+    const at = Math.min(h.at, cap);
+    const kept = latestMs.get(h.reqId);
+    if (kept === void 0 || at > kept) latestMs.set(h.reqId, at);
+  }
+  const latest = /* @__PURE__ */ new Map();
+  for (const [reqId, at] of latestMs) latest.set(reqId, at === cap ? asOfDate : new Date(at));
+  return latest;
+}
+function digestStageOf(i, stageMappingConfig) {
+  const raw = i.rawStage;
+  if (i.calendarStage) {
+    return raw && !CALENDAR_STAGE_SET.has(raw) ? normalizeStage(raw, stageMappingConfig) ?? i.calendarStage : i.calendarStage;
+  }
+  return raw ? normalizeStage(raw, stageMappingConfig) : null;
+}
+var DIGEST_CACHE = /* @__PURE__ */ new WeakMap();
+function hmInterviewDigestOf(source) {
+  const kept = DIGEST_CACHE.get(source.sittings);
+  if (kept) return kept;
+  const stageInterviews = [];
+  const shadows = shadowRecordedOf(source.sittings);
+  for (const s of source.sittings) {
+    if (!isHeldStatus(s.status) || shadows.has(s) || !s.candidateId) continue;
+    const ownCard = s.status === "completed" ? null : ownCardOf(s);
+    stageInterviews.push({
+      candidateId: s.candidateId,
+      reqId: s.reqId,
+      rawStage: s.event.to_stage ?? null,
+      calendarStage: s.stage,
+      // A completion and a held slot are dated by their end (the
+      // completion's event_at is the scheduled end the sync writes); a
+      // recorded interview by the day its card names.
+      at: (s.status === "recorded" ? s.startedAt : s.status === "held" ? s.endedAt ?? s.event.event_at : s.event.event_at).getTime(),
+      startedAt: s.startedAt.getTime(),
+      interviewId: s.stepId,
+      interviewerIds: s.interviewerIds.length > 0 ? [...s.interviewerIds] : null,
+      ownCard: ownCard ? { ...ownCard, at: ownCard.at.getTime() } : null,
+      recorded: s.status === "recorded"
+    });
+  }
+  for (const event of source.unplacedEvents) {
+    if (!UNPLACED_COMPLETION_TYPES.has(event.event_type) || !event.candidate_id) continue;
+    const meta = readMeta(event.metadata_json);
+    const started = typeof meta.started_at === "string" ? new Date(meta.started_at) : null;
+    stageInterviews.push({
+      candidateId: event.candidate_id,
+      reqId: event.req_id,
+      rawStage: event.to_stage ?? null,
+      calendarStage: null,
+      at: event.event_at.getTime(),
+      startedAt: (started && !Number.isNaN(started.getTime()) ? started : event.event_at).getTime(),
+      interviewId: meta.gh_interview_id != null ? String(meta.gh_interview_id) : null,
+      interviewerIds: Array.isArray(meta.interviewer_ids) ? meta.interviewer_ids.filter((id) => typeof id === "string") : null,
+      ownCard: null,
+      recorded: false
+    });
+  }
+  const hmHeld = hmHeldInterviewsOf(source).all.map((h) => ({ reqId: h.reqId, eventId: h.event.event_id, at: h.at.getTime() }));
+  const digest = { stageInterviews, hmHeld };
+  DIGEST_CACHE.set(source.sittings, digest);
+  return digest;
+}
+function buildReqFacts(requisitions, userMap, asOfDate) {
+  return requisitions.map((req) => {
+    const isOpen2 = !req.closed_at && req.status === "Open";
+    const reqAgeDays = !req.opened_at ? null : isOpen2 ? calendarDays(asOfDate, req.opened_at) : req.closed_at ? calendarDays(req.closed_at, req.opened_at) : null;
+    const hm = userMap.get(req.hiring_manager_id ?? "");
+    const recruiter = userMap.get(req.recruiter_id);
+    return {
+      ...req,
+      isOpen: isOpen2,
+      reqAgeDays,
+      hmName: hm?.name || (req.hiring_manager_id ?? "").replace(/_+$/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim() || "Unknown",
+      recruiterName: recruiter?.name || (req.recruiter_id ?? "").replace(/_+$/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim() || "Unknown"
+    };
+  });
+}
+function buildCandidateFacts(candidates, stageEntryEvents, reqFactMap, userMap, stageMappingConfig, asOfDate, interviewDigest, ignoredStepIds) {
+  const stageEntryMap = buildStageEntryMap(stageEntryEvents, stageMappingConfig);
+  const decisionMap = buildStageDecisionMap(stageEntryEvents, stageMappingConfig, interviewDigest, candidates, ignoredStepIds);
+  return candidates.map((cand) => {
+    const canonicalStage = cand.current_stage ? normalizeStage(cand.current_stage, stageMappingConfig) : null;
+    const req = reqFactMap.get(cand.req_id);
+    const isActive = determineIfActive(cand, canonicalStage);
+    const currentStageEnteredAt = canonicalStage ? stageEntryMap.get(cand.candidate_id)?.get(canonicalStage) ?? null : null;
+    const stageDecision = resolveStageDecision(
+      canonicalStage ? decisionMap.get(cand.candidate_id)?.get(canonicalStage) : void 0,
+      currentStageEnteredAt
+    );
+    const stageBucket = getBucketForStage(canonicalStage);
+    const decisionBucket = HM_DECISION_BUCKETS.has(stageBucket) && stageDecision.interviewAt !== null && stageDecision.feedbackAt === null ? "HM_FEEDBACK" /* HM_FEEDBACK */ : stageBucket;
+    const stageAgeDays = currentStageEnteredAt ? calendarDays(asOfDate, currentStageEnteredAt) : null;
+    return {
+      ...cand,
+      reqTitle: req?.req_title ?? "Unknown Req",
+      hmUserId: req?.hiring_manager_id ?? "",
+      hmName: req?.hmName ?? "Unknown",
+      recruiterId: req?.recruiter_id ?? "",
+      recruiterName: req?.recruiterName ?? "Unknown",
+      canonicalStage,
+      decisionBucket,
+      stageBucket,
+      currentStageEnteredAt,
+      stageAgeDays,
+      stageInterviewAt: stageDecision.interviewAt,
+      stageFeedbackAt: stageDecision.feedbackAt,
+      stageFeedbackDecision: stageDecision.decision,
+      isActive
+    };
+  });
+}
+var HM_DECISION_BUCKETS = /* @__PURE__ */ new Set([
+  "HM_REVIEW" /* HM_REVIEW */,
+  "HM_INTERVIEW_DECISION" /* HM_INTERVIEW_DECISION */,
+  "HM_FINAL_DECISION" /* HM_FINAL_DECISION */
+]);
+var UNPLACED_COMPLETION_TYPES = /* @__PURE__ */ new Set([
+  "INTERVIEW_COMPLETED" /* INTERVIEW_COMPLETED */,
+  "SCREEN_COMPLETED" /* SCREEN_COMPLETED */
+]);
+var STAGE_EVENT_TOLERANCE_MS = 864e5;
+function readMeta(json) {
+  if (!json) return {};
+  try {
+    return JSON.parse(json);
+  } catch {
+    return {};
+  }
+}
+function buildStageDecisionMap(events, stageMappingConfig, interviewDigest, candidates, ignoredStepIds) {
+  const byCandidate = /* @__PURE__ */ new Map();
+  const recordOf = (candidateId, stage) => {
+    let byStage = byCandidate.get(candidateId);
+    if (!byStage) {
+      byStage = /* @__PURE__ */ new Map();
+      byCandidate.set(candidateId, byStage);
+    }
+    let record = byStage.get(stage);
+    if (!record) {
+      record = { interviews: [], feedback: [] };
+      byStage.set(stage, record);
+    }
+    return record;
+  };
+  const applications = new Set(candidates.map((c) => `${c.candidate_id}:${c.req_id}`));
+  for (const i of interviewDigest.stageInterviews) {
+    if (!applications.has(`${i.candidateId}:${i.reqId}`)) continue;
+    const stage = digestStageOf(i, stageMappingConfig);
+    if (!stage) continue;
+    recordOf(i.candidateId, stage).interviews.push({
+      at: new Date(i.at),
+      startedAt: new Date(i.startedAt),
+      interviewId: i.interviewId,
+      interviewerIds: i.interviewerIds,
+      ownCard: i.ownCard ? { ...i.ownCard, at: new Date(i.ownCard.at) } : null,
+      recorded: i.recorded
+    });
+  }
+  for (const event of events) {
+    if (!event.candidate_id || event.event_type !== "FEEDBACK_SUBMITTED" /* FEEDBACK_SUBMITTED */) continue;
+    if (ignoredStepIds?.has(event.event_id)) continue;
+    const stage = event.to_stage ? normalizeStage(event.to_stage, stageMappingConfig) : null;
+    if (!stage) continue;
+    const meta = readMeta(event.metadata_json);
+    recordOf(event.candidate_id, stage).feedback.push({
+      // Breaks a tie between two cards filed at one instant, so the
+      // decision reported does not depend on the order events load in.
+      id: event.event_id,
+      at: event.event_at,
+      interviewId: meta.gh_interview_id != null ? String(meta.gh_interview_id) : null,
+      interviewerId: typeof meta.interviewer_id === "string" ? meta.interviewer_id : null,
+      decision: typeof meta.overall_recommendation === "string" ? meta.overall_recommendation : null
+    });
+  }
+  return byCandidate;
+}
+function ownCardOf(s) {
+  let first = null;
+  for (const card of s.scorecards?.values() ?? []) {
+    if (!card) continue;
+    const at = card.submittedAt;
+    if (!first || at.getTime() < first.at.getTime() || at.getTime() === first.at.getTime() && card.eventId < first.id) {
+      first = { id: card.eventId, at, interviewId: card.stepId, interviewerId: card.interviewerId, decision: card.recommendation };
+    }
+  }
+  return first;
+}
+function resolveStageDecision(record, stageEnteredAt) {
+  const none = { interviewAt: null, feedbackAt: null, decision: null };
+  if (!record || record.interviews.length === 0) return none;
+  const floor = stageEnteredAt ? stageEnteredAt.getTime() - STAGE_EVENT_TOLERANCE_MS : -Infinity;
+  const inStay = record.interviews.filter((interview) => interview.at.getTime() >= floor);
+  const completions = inStay.filter((interview) => !interview.ownCard);
+  const scorecards = assignFeedback(completions, record.feedback);
+  const matchedCardFor = (interview) => {
+    const answer = scorecards.get(interview);
+    return answer?.answered ? answer.first ?? answer.latestFirst : null;
+  };
+  const matchedCards = /* @__PURE__ */ new Set();
+  for (const interview of completions) {
+    const card = matchedCardFor(interview);
+    if (card) matchedCards.add(card.id);
+  }
+  const stay = inStay.filter((interview) => !(interview.recorded && interview.ownCard && matchedCards.has(interview.ownCard.id)));
+  const scorecardFor = (interview) => interview.ownCard ?? matchedCardFor(interview);
+  let oldestUnanswered = null;
+  let lastAnswered = null;
+  let held = false;
+  for (const interview of stay) {
+    held = true;
+    const scorecard = scorecardFor(interview);
+    if (!scorecard) {
+      if (!oldestUnanswered || interview.at.getTime() < oldestUnanswered.getTime()) oldestUnanswered = interview.at;
+    } else if (!lastAnswered || scorecard.at.getTime() > lastAnswered.feedbackAt.getTime() || scorecard.at.getTime() === lastAnswered.feedbackAt.getTime() && interview.at.getTime() > lastAnswered.interviewAt.getTime()) {
+      lastAnswered = { interviewAt: interview.at, feedbackAt: scorecard.at, decision: scorecard.decision };
+    }
+  }
+  if (!held) return none;
+  if (oldestUnanswered) return { interviewAt: oldestUnanswered, feedbackAt: null, decision: null };
+  return {
+    interviewAt: lastAnswered?.interviewAt ?? null,
+    feedbackAt: lastAnswered?.feedbackAt ?? null,
+    decision: lastAnswered?.decision ?? null
+  };
+}
+function buildStageEntryMap(events, stageMappingConfig) {
+  const entriesByCandidate = groupStageEntries(events, stageMappingConfig);
+  const entryMap = /* @__PURE__ */ new Map();
+  for (const [candidateId, entries] of entriesByCandidate) {
+    const byStage = /* @__PURE__ */ new Map();
+    let lastStage = null;
+    for (const entry of entries) {
+      if (entry.stage !== lastStage) {
+        byStage.set(entry.stage, entry.at);
+        lastStage = entry.stage;
+      }
+    }
+    entryMap.set(candidateId, byStage);
+  }
+  return entryMap;
+}
+function determineIfActive(candidate, canonicalStage) {
+  if (candidate.disposition && candidate.disposition !== "Active" /* Active */) {
+    return false;
+  }
+  if (isTerminalStage2(canonicalStage)) {
+    return false;
+  }
+  return true;
+}
+function buildEventFacts(events, candidates, reqFactMap, userMap, stageMappingConfig) {
+  return events.map((event) => {
+    const req = reqFactMap.get(event.req_id);
+    const actor = userMap.get(event.actor_user_id ?? "");
+    const fromCanonical = event.from_stage ? normalizeStage(event.from_stage, stageMappingConfig) : null;
+    const toCanonical = event.to_stage ? normalizeStage(event.to_stage, stageMappingConfig) : null;
+    return {
+      ...event,
+      reqTitle: req?.req_title ?? "Unknown Req",
+      actorName: actor?.name ?? "Unknown",
+      hmUserId: req?.hiring_manager_id ?? "",
+      fromBucket: fromCanonical ? getBucketForStage(fromCanonical) : null,
+      toBucket: toCanonical ? getBucketForStage(toCanonical) : null
+    };
+  });
+}
+
+// src/productivity-dashboard/services/hmMetricsEngine.ts
+function synthesizeUsersFromReqFacts(reqFacts, existingUsers) {
+  if (existingUsers.length > 0) {
+    return existingUsers;
+  }
+  const userMap = /* @__PURE__ */ new Map();
+  for (const req of reqFacts) {
+    if (req.hiring_manager_id && !userMap.has(req.hiring_manager_id)) {
+      userMap.set(req.hiring_manager_id, {
+        user_id: req.hiring_manager_id,
+        name: req.hiring_manager_id.replace(/_+$/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim(),
+        role: "HiringManager" /* HiringManager */,
+        team: req.function || null,
+        manager_user_id: null,
+        email: null
+      });
+    }
+    if (req.recruiter_id && !userMap.has(req.recruiter_id)) {
+      userMap.set(req.recruiter_id, {
+        user_id: req.recruiter_id,
+        name: req.recruiter_id.replace(/_+$/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim(),
+        role: "Recruiter" /* Recruiter */,
+        team: "TA Team",
+        manager_user_id: null,
+        email: null
+      });
+    }
+  }
+  return Array.from(userMap.values());
+}
+function groupByKey2(items, getKey) {
+  const map = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const key = getKey(item);
+    const list = map.get(key);
+    if (list) list.push(item);
+    else map.set(key, [item]);
+  }
+  return map;
+}
+function openApplicationTest(candidateFacts) {
+  const closed = new Set(candidateFacts.filter((c) => !c.isActive).map((c) => `${c.candidate_id}:${c.req_id}`));
+  return (candidateId, reqId) => !closed.has(`${candidateId}:${reqId}`);
+}
+function calculatePendingActions(factTables, users, rules = DEFAULT_HM_RULES) {
+  const { reqFacts, candidateFacts, eventFacts, asOfDate } = factTables;
+  const effectiveUsers = synthesizeUsersFromReqFacts(reqFacts, users);
+  const userMap = new Map(effectiveUsers.map((u) => [u.user_id, u]));
+  const candidateMap = new Map(candidateFacts.map((c) => [`${c.candidate_id}:${c.req_id}`, c]));
+  const eventsByReq = groupByKey2(eventFacts, (e) => e.req_id);
+  const candidatesByReq = groupByKey2(candidateFacts, (c) => c.req_id);
+  const actions = [];
+  const openReqs = reqFacts.filter((r) => r.isOpen);
+  for (const req of openReqs) {
+    const hm = userMap.get(req.hiring_manager_id ?? "");
+    const reqEvents = eventsByReq.get(req.req_id) || [];
+    const reqCandidates = candidatesByReq.get(req.req_id) || [];
+    const feedbackPending = findPendingFeedback(req.req_id, reqEvents, asOfDate, rules, factTables.scorecardAnswers, openApplicationTest(reqCandidates));
+    for (const feedback of feedbackPending) {
+      const cand = candidateMap.get(`${feedback.candidateId}:${req.req_id}`);
+      if (cand && !cand.isActive) continue;
+      actions.push({
+        sourceEventId: feedback.eventId,
+        actionType: "FEEDBACK_DUE" /* FEEDBACK_DUE */,
+        hmUserId: req.hiring_manager_id ?? "",
+        hmName: hm?.name ?? "Unknown",
+        reqId: req.req_id,
+        reqNumber: req.req_number ?? null,
+        reqTitle: req.req_title,
+        candidateId: feedback.candidateId,
+        atsCandidateId: cand?.ats_candidate_id ?? null,
+        triggerDate: feedback.interviewDate,
+        daysWaiting: feedback.daysWaiting,
+        daysOverdue: feedback.daysOverdue,
+        suggestedAction: PENDING_ACTION_SUGGESTIONS.FEEDBACK_DUE
+      });
+    }
+    for (const cand of reqCandidates) {
+      if (cand.decisionBucket === "HM_REVIEW" /* HM_REVIEW */ && cand.stageAgeDays !== null && cand.stageAgeDays > rules.hmReviewDueDays && cand.isActive) {
+        const screened = cand.stageInterviewAt !== null;
+        actions.push({
+          actionType: screened ? "DECISION_DUE" /* DECISION_DUE */ : "REVIEW_DUE" /* REVIEW_DUE */,
+          hmUserId: req.hiring_manager_id ?? "",
+          hmName: hm?.name ?? "Unknown",
+          reqId: req.req_id,
+          reqNumber: req.req_number ?? null,
+          reqTitle: req.req_title,
+          candidateId: cand.candidate_id,
+          atsCandidateId: cand.ats_candidate_id ?? null,
+          triggerDate: cand.currentStageEnteredAt ?? null,
+          daysWaiting: cand.stageAgeDays,
+          daysOverdue: cand.stageAgeDays - rules.hmReviewDueDays,
+          suggestedAction: screened ? PENDING_ACTION_SUGGESTIONS.SCREEN_DECISION_DUE : PENDING_ACTION_SUGGESTIONS.REVIEW_DUE
+        });
+      }
+    }
+    for (const cand of reqCandidates) {
+      if (cand.decisionBucket === "HM_FINAL_DECISION" /* HM_FINAL_DECISION */ && cand.stageAgeDays !== null && cand.stageAgeDays > rules.decisionDueDays && cand.isActive) {
+        actions.push({
+          actionType: "DECISION_DUE" /* DECISION_DUE */,
+          hmUserId: req.hiring_manager_id ?? "",
+          hmName: hm?.name ?? "Unknown",
+          reqId: req.req_id,
+          reqNumber: req.req_number ?? null,
+          reqTitle: req.req_title,
+          candidateId: cand.candidate_id,
+          atsCandidateId: cand.ats_candidate_id ?? null,
+          triggerDate: cand.currentStageEnteredAt ?? null,
+          daysWaiting: cand.stageAgeDays,
+          daysOverdue: cand.stageAgeDays - rules.decisionDueDays,
+          suggestedAction: PENDING_ACTION_SUGGESTIONS.DECISION_DUE
+        });
+      }
+    }
+  }
+  return actions.sort((a, b) => b.daysOverdue - a.daysOverdue);
+}
+function scorecardAnswers(eventFacts, include, matched) {
+  return matched ?? assignFeedbackByApplication(eventFacts.filter((e) => include(e) && !e.ignoredStep));
+}
+function findPendingFeedback(reqId, eventFacts, asOfDate, rules, matched, isOpen2) {
+  const pending = [];
+  const reqEvents = eventFacts.filter((e) => e.req_id === reqId);
+  const interviewEvents = reqEvents.filter((e) => e.event_type === "INTERVIEW_COMPLETED" && !e.ignoredStep);
+  const answers = scorecardAnswers(reqEvents, () => true, matched);
+  interviewEvents.sort((a, b) => a.event_at.getTime() - b.event_at.getTime());
+  for (const interview of interviewEvents) {
+    if (!interview.candidate_id) continue;
+    if (isOpen2 && !isOpen2(interview.candidate_id, interview.req_id)) continue;
+    if (!answers.get(interview)?.answered) {
+      const daysWaiting = calendarDays(asOfDate, interview.event_at);
+      pending.push({
+        eventId: interview.event_id,
+        candidateId: interview.candidate_id,
+        interviewDate: interview.event_at,
+        daysWaiting,
+        daysOverdue: daysWaiting - rules.feedbackDueDays
+      });
+    }
+  }
+  return pending;
+}
+
+// src/productivity-dashboard/services/actionStateCache.ts
+var CACHE_PREFIX = "platovue_action_marks";
+function accountCacheKey(scope) {
+  return `${CACHE_PREFIX}:${scope.orgId}:${scope.userId}`;
+}
+var STATUSES = /* @__PURE__ */ new Set(["OPEN", "DONE", "DISMISSED"]);
+function isActionStatus(value) {
+  return typeof value === "string" && STATUSES.has(value);
+}
+function emptyCache() {
+  return { states: {}, pending: {}, synced: false, uploaded: false };
+}
+function readAccountCache(scope) {
+  try {
+    const raw = localStorage.getItem(accountCacheKey(scope));
+    if (!raw) return emptyCache();
+    const parsed = JSON.parse(raw);
+    const cache = emptyCache();
+    if (!parsed || typeof parsed !== "object") return cache;
+    for (const [id, state] of Object.entries(parsed.states ?? {})) {
+      if (state && isActionStatus(state.status) && typeof state.updated_at === "string") {
+        cache.states[id] = { action_id: id, status: state.status, updated_at: state.updated_at };
+      }
+    }
+    for (const [id, at] of Object.entries(parsed.pending ?? {})) {
+      if (typeof at === "string" && cache.states[id]) cache.pending[id] = at;
+    }
+    cache.synced = parsed.synced === true;
+    cache.uploaded = parsed.uploaded === true;
+    return cache;
+  } catch {
+    return emptyCache();
+  }
+}
+var activeScope = null;
+function getActionStateScope() {
+  return activeScope;
+}
+function scopedActionStateStore(scope, datasetId, legacy) {
+  const cache = readAccountCache(scope);
+  const actions = cache.synced ? { ...cache.states } : { ...legacy(), ...cache.states };
+  return { dataset_id: datasetId, actions, last_updated: (/* @__PURE__ */ new Date()).toISOString() };
+}
+function paceBaseActionId(action) {
+  if (action.action_type !== "PACE_BEHIND") return null;
+  const cut = action.action_id.lastIndexOf(":");
+  if (cut <= 0) return null;
+  const base = action.action_id.slice(0, cut);
+  return base.includes(":") ? base : null;
+}
+
+// src/productivity-dashboard/services/actionQueueService.ts
+var STORAGE_KEY_PREFIX = "platovue_action_states_";
+var MANUAL_ACTIONS_KEY_PREFIX = "platovue_manual_actions_";
+function formatMetricEvidence(label, value, unit) {
+  if (value === null || value === void 0 || value === "") return `${label}: \u2014`;
+  if (!unit) return `${label}: ${value}`;
+  return unit.startsWith("%") ? `${label}: ${value}${unit}` : `${label}: ${value} ${unit}`;
+}
+function mapRecommendedPriority(priority) {
+  switch (priority) {
+    case "high":
+      return "P0";
+    case "medium":
+      return "P1";
+    case "low":
+      return "P2";
+  }
+}
+function mapHMActionType(type) {
+  switch (type) {
+    case "FEEDBACK_DUE" /* FEEDBACK_DUE */:
+      return "FEEDBACK_DUE";
+    case "REVIEW_DUE" /* REVIEW_DUE */:
+      return "REVIEW_DUE";
+    case "DECISION_DUE" /* DECISION_DUE */:
+      return "DECISION_DUE";
+  }
+}
+function mapExplainActionType(action, providerId) {
+  const actionLower = action.toLowerCase();
+  if (actionLower.includes("zombie")) return "REVIEW_ZOMBIE_REQS";
+  if (actionLower.includes("stalled") && actionLower.includes("source")) return "SOURCE_CANDIDATES";
+  if (actionLower.includes("stalled")) return "REVIEW_STALLED_REQS";
+  if (actionLower.includes("at-risk") || actionLower.includes("pipeline")) return "PIPELINE_HEALTH_CHECK";
+  if (actionLower.includes("engagement") || actionLower.includes("outreach")) return "SPEED_UP_ENGAGEMENT";
+  if (actionLower.includes("streamline") || actionLower.includes("accelerate")) return "STREAMLINE_PROCESS";
+  if (actionLower.includes("review") && actionLower.includes("longest")) return "REVIEW_STALLED_REQS";
+  if (actionLower.includes("declined") || actionLower.includes("pattern")) return "REVIEW_DECLINED_OFFERS";
+  if (actionLower.includes("investigate") && actionLower.includes("source")) return "INVESTIGATE_SOURCE";
+  if (actionLower.includes("pending") && actionLower.includes("offer")) return "FOLLOW_UP_OFFERS";
+  if (actionLower.includes("follow up") && actionLower.includes("hm")) return "FEEDBACK_DUE";
+  if (actionLower.includes("escalate") && actionLower.includes("decision")) return "DECISION_DUE";
+  if (actionLower.includes("recruiter") && actionLower.includes("response")) return "SPEED_UP_ENGAGEMENT";
+  return "PROCESS_OPTIMIZATION";
+}
+function determineOwnerType(providerId, action) {
+  const actionLower = action.toLowerCase();
+  if (providerId === "hm_latency") {
+    if (actionLower.includes("hm") || actionLower.includes("hiring manager")) return "HIRING_MANAGER";
+    if (actionLower.includes("recruiter")) return "RECRUITER";
+    return "TA_OPS";
+  }
+  if (providerId === "stalled_reqs") return "RECRUITER";
+  if (providerId === "median_ttf" || providerId === "time_to_offer") {
+    if (actionLower.includes("hm") || actionLower.includes("interview")) return "HIRING_MANAGER";
+    return "RECRUITER";
+  }
+  if (providerId === "offer_accept_rate") {
+    if (actionLower.includes("pending")) return "RECRUITER";
+    return "TA_OPS";
+  }
+  return "TA_OPS";
+}
+function dueInDaysForPriority(priority) {
+  return priority === "P0" ? 1 : priority === "P1" ? 3 : 7;
+}
+function generateActionsFromHMQueue(hmActions, requisitions, now = /* @__PURE__ */ new Date()) {
+  return hmActions.map((hma) => {
+    const action_type = mapHMActionType(hma.actionType);
+    const action_id = generateActionId("HIRING_MANAGER", hma.hmUserId, hma.reqId, action_type);
+    let priority = "P2";
+    if (hma.daysOverdue > 3) priority = "P0";
+    else if (hma.daysOverdue > 0) priority = "P1";
+    const due_in_days = -hma.daysOverdue;
+    const due_date = new Date(now.getTime() + due_in_days * 24 * 60 * 60 * 1e3);
+    const titles = {
+      "FEEDBACK_DUE": "Interview feedback needed",
+      "REVIEW_DUE": "Resume review needed",
+      "DECISION_DUE": "Hiring decision needed",
+      "REVIEW_STALLED_REQS": "Review stalled reqs",
+      "REVIEW_ZOMBIE_REQS": "Review zombie reqs",
+      "SOURCE_CANDIDATES": "Source candidates",
+      "SPEED_UP_ENGAGEMENT": "Speed up engagement",
+      "STREAMLINE_PROCESS": "Streamline process",
+      "FOLLOW_UP_OFFERS": "Follow up on offers",
+      "REVIEW_DECLINED_OFFERS": "Review declined offers",
+      "INVESTIGATE_SOURCE": "Investigate source quality",
+      "PIPELINE_HEALTH_CHECK": "Pipeline health check",
+      "PROCESS_OPTIMIZATION": "Process optimization",
+      "DATA_HYGIENE": "Data hygiene",
+      // SLA Breach Actions
+      "SLA_BREACH_SCREEN": "SLA breach: Recruiter screen",
+      "SLA_BREACH_HM_SCREEN": "SLA breach: HM interview",
+      "SLA_BREACH_ONSITE": "SLA breach: Onsite",
+      "SLA_BREACH_FINAL": "SLA breach: Final round",
+      "SLA_BREACH_OFFER": "SLA breach: Offer stage",
+      // Capacity Rebalancer Actions
+      "REASSIGN_REQ": "Reassign requisition",
+      "NOTIFY_HM_REASSIGN": "Notify HM of reassignment",
+      "RECRUITER_HANDOFF": "Complete recruiter handoff",
+      "PACE_BEHIND": "Waiting past pace"
+    };
+    return {
+      action_id,
+      owner_type: "HIRING_MANAGER",
+      owner_id: hma.hmUserId,
+      owner_name: hma.hmName,
+      req_id: hma.reqId,
+      req_title: hma.reqTitle,
+      application_id: hma.candidateId,
+      action_type,
+      title: titles[action_type] || hma.suggestedAction,
+      priority,
+      due_in_days,
+      due_date,
+      evidence: {
+        kpi_key: "hm_latency",
+        explain_provider_key: "hm_latency",
+        short_reason: `${hma.daysWaiting}d waiting, ${hma.daysOverdue > 0 ? hma.daysOverdue + "d overdue" : "due soon"}`
+      },
+      recommended_steps: [hma.suggestedAction],
+      created_at: now,
+      status: "OPEN"
+    };
+  });
+}
+function generateActionsFromExplain(explanations, requisitions, users, now = /* @__PURE__ */ new Date()) {
+  const actions = [];
+  const isActionableRecruiter = makeActionableRecruiterFilter(users);
+  const recruiterUsers = users.filter((u) => u.role === "Recruiter" /* Recruiter */ && isActionableRecruiter(u.user_id));
+  const defaultOwnerId = "ta_ops_team";
+  const defaultOwnerName = "TA Ops";
+  explanations.forEach((explanation, providerId) => {
+    if (!explanation.recommendedActions || explanation.recommendedActions.length === 0) {
+      return;
+    }
+    for (const recAction of explanation.recommendedActions) {
+      const action_type = mapExplainActionType(recAction.action, providerId);
+      const owner_type = determineOwnerType(providerId, recAction.action);
+      let owner_id = defaultOwnerId;
+      let owner_name = defaultOwnerName;
+      if (owner_type === "RECRUITER" && recruiterUsers.length > 0) {
+        owner_id = "all_recruiters";
+        owner_name = "Recruiting Team";
+      } else if (owner_type === "HIRING_MANAGER") {
+        owner_id = "all_hms";
+        owner_name = "HM Team";
+      }
+      if (explanation.topContributors && explanation.topContributors.length > 0) {
+        const topContrib = explanation.topContributors[0];
+        const req = requisitions.find((r) => r.req_title === topContrib.label || r.req_id === topContrib.id);
+        if (req) {
+          const action_id2 = generateActionId(owner_type, owner_id, req.req_id, action_type);
+          const priority2 = mapRecommendedPriority(recAction.priority);
+          const due_in_days2 = dueInDaysForPriority(priority2);
+          const due_date2 = new Date(now.getTime() + due_in_days2 * 24 * 60 * 60 * 1e3);
+          actions.push({
+            action_id: action_id2,
+            owner_type,
+            owner_id,
+            owner_name,
+            req_id: req.req_id,
+            req_title: req.req_title,
+            action_type,
+            title: recAction.action,
+            priority: priority2,
+            due_in_days: due_in_days2,
+            due_date: due_date2,
+            evidence: {
+              kpi_key: explanation.metricId,
+              explain_provider_key: providerId,
+              short_reason: recAction.reason || formatMetricEvidence(explanation.metricLabel, explanation.value, explanation.unit)
+            },
+            recommended_steps: [recAction.action],
+            created_at: now,
+            status: "OPEN"
+          });
+        }
+      }
+      const action_id = generateActionId(owner_type, owner_id, "general", action_type);
+      const priority = mapRecommendedPriority(recAction.priority);
+      const due_in_days = dueInDaysForPriority(priority);
+      const due_date = new Date(now.getTime() + due_in_days * 24 * 60 * 60 * 1e3);
+      actions.push({
+        action_id,
+        owner_type,
+        owner_id,
+        owner_name,
+        req_id: "general",
+        action_type,
+        title: recAction.action,
+        priority,
+        due_in_days,
+        due_date,
+        evidence: {
+          kpi_key: explanation.metricId,
+          explain_provider_key: providerId,
+          short_reason: recAction.reason || formatMetricEvidence(explanation.metricLabel, explanation.value, explanation.unit)
+        },
+        recommended_steps: [recAction.action],
+        created_at: now,
+        status: "OPEN"
+      });
+    }
+  });
+  return actions;
+}
+function deduplicateActions(actions) {
+  const seen = /* @__PURE__ */ new Map();
+  for (const action of actions) {
+    const key = `${action.owner_type}:${action.owner_id}:${action.req_id}:${action.action_type}`;
+    const existing = seen.get(key);
+    if (!existing) {
+      seen.set(key, action);
+    } else {
+      if (PRIORITY_ORDER[action.priority] < PRIORITY_ORDER[existing.priority]) {
+        seen.set(key, action);
+      }
+    }
+  }
+  return Array.from(seen.values());
+}
+function sortActions(actions) {
+  const staleAfter = DEFAULT_HYGIENE_SETTINGS.zombieThresholdDays;
+  const stale = (a) => a.due_in_days <= -staleAfter ? 1 : 0;
+  return [...actions].sort((a, b) => {
+    const staleDiff = stale(a) - stale(b);
+    if (staleDiff !== 0) return staleDiff;
+    const priorityDiff = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+    if (priorityDiff !== 0) return priorityDiff;
+    return a.due_date.getTime() - b.due_date.getTime();
+  });
+}
+function getStorageKey(datasetId) {
+  return `${STORAGE_KEY_PREFIX}${datasetId}`;
+}
+function loadActionStates(datasetId) {
+  const scope = getActionStateScope();
+  if (scope) return scopedActionStateStore(scope, datasetId, () => loadAllDatasetActionStates());
+  return loadDatasetActionStates(datasetId);
+}
+function loadAllDatasetActionStates() {
+  const merged = {};
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(STORAGE_KEY_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) {
+      const store = loadDatasetActionStates(key.slice(STORAGE_KEY_PREFIX.length));
+      for (const [id, state] of Object.entries(store?.actions ?? {})) {
+        if (!state || typeof state.updated_at !== "string") continue;
+        const held = merged[id];
+        if (!held || state.updated_at > held.updated_at) merged[id] = { action_id: id, status: state.status, updated_at: state.updated_at };
+      }
+    }
+  } catch {
+  }
+  return merged;
+}
+function loadDatasetActionStates(datasetId) {
+  try {
+    const key = getStorageKey(datasetId);
+    const data = localStorage.getItem(key);
+    if (!data) return null;
+    return JSON.parse(data);
+  } catch (e) {
+    console.warn("Failed to load action states:", e);
+    return null;
+  }
+}
+function applyPersistedStates(actions, datasetId, states) {
+  const map = states ?? loadActionStates(datasetId)?.actions;
+  if (!map) return actions;
+  return actions.map((action) => {
+    const persisted = map[action.action_id];
+    if (persisted) {
+      return { ...action, status: persisted.status };
+    }
+    return action;
+  });
+}
+function getManualActionsKey(datasetId) {
+  return `${MANUAL_ACTIONS_KEY_PREFIX}${datasetId}`;
+}
+function loadManualActions(datasetId) {
+  try {
+    const key = getManualActionsKey(datasetId);
+    const data = localStorage.getItem(key);
+    if (!data) return [];
+    const parsed = JSON.parse(data);
+    return parsed.map((a) => ({
+      ...a,
+      due_date: new Date(a.due_date),
+      created_at: a.created_at ? new Date(a.created_at) : /* @__PURE__ */ new Date()
+    }));
+  } catch (e) {
+    console.warn("Failed to load manual actions:", e);
+    return [];
+  }
+}
+function generateUnifiedActionQueue(context) {
+  const { hmActions, explanations, requisitions, users, datasetId, includeManualActions = true, paceActions: paceActions2 = [], states, now } = context;
+  const hmGeneratedActions = generateActionsFromHMQueue(hmActions, requisitions, now);
+  const explainGeneratedActions = generateActionsFromExplain(explanations, requisitions, users, now);
+  const manualActions = includeManualActions ? loadManualActions(datasetId) : [];
+  const allActions = [...hmGeneratedActions, ...explainGeneratedActions, ...paceActions2, ...manualActions];
+  const dedupedActions = deduplicateActions(allActions);
+  const withStates = states ? dedupedActions.map((action) => states[action.action_id] ? { ...action, status: states[action.action_id] } : action) : applyPersistedStates(dedupedActions, datasetId);
+  const sortedActions = sortActions(withStates);
+  return sortedActions;
+}
+
+// src/productivity-dashboard/services/commandCenterScope.ts
+var some = (xs) => !!xs && xs.length > 0;
+function reqsInDimensionScope(reqs, filters) {
+  let out = reqs;
+  if (some(filters.functions)) out = out.filter((r) => matchesDimensionFilter(r.function, filters.functions));
+  if (some(filters.businessUnits)) out = out.filter((r) => matchesDimensionFilter(r.business_unit, filters.businessUnits));
+  if (some(filters.costCenters)) out = out.filter((r) => matchesDimensionFilter(r.cost_center ?? null, filters.costCenters));
+  if (some(filters.jobFamilies)) out = out.filter((r) => matchesDimensionFilter(r.job_family, filters.jobFamilies));
+  if (some(filters.levels)) out = out.filter((r) => matchesDimensionFilter(r.level, filters.levels));
+  if (some(filters.regions)) out = out.filter((r) => matchesDimensionFilter(r.location_region, filters.regions));
+  if (some(filters.locationTypes)) out = out.filter((r) => filters.locationTypes.includes(r.location_type ?? ""));
+  if (some(filters.hiringManagerIds)) out = out.filter((r) => openReqManagerIds(r).ids.some((id) => filters.hiringManagerIds.includes(id)));
+  return out;
+}
+function reqsOwnedBySelected(reqs, recruiterIds) {
+  if (!recruiterIds || recruiterIds.length === 0) return reqs;
+  return reqs.filter((r) => r.recruiter_id && recruiterIds.includes(r.recruiter_id));
+}
+
+// src/shared/actionQueueFromRows.ts
+function actionQueueInputs(rows, asOf, options = {}) {
+  const { requisitions, candidates, events, users, config } = rows;
+  const classification = options.classification ?? null;
+  const rules = sittingRulesOf(config, options.bookedKits ?? rows.bookedKits);
+  let hmInterviewDigest;
+  try {
+    hmInterviewDigest = hmInterviewDigestOf(hmInterviewSourceOf(classification, events, candidates, asOf, rules));
+  } catch (err) {
+    console.error("[Action queue] HM interview digest failed:", err instanceof Error ? err.message : err);
+  }
+  const factTables = buildHMFactTables(
+    requisitions,
+    candidates,
+    events,
+    users,
+    config.stageMapping,
+    asOf,
+    events,
+    events,
+    { digest: hmInterviewDigest, classification, rules }
+  );
+  const pendingActions = calculatePendingActions(factTables, users, DEFAULT_HM_RULES);
+  let pace;
+  try {
+    pace = measurePace({ requisitions, candidates, events, config, now: asOf });
+  } catch (err) {
+    console.error("[Action queue] pace failed:", err instanceof Error ? err.message : err);
+  }
+  return { ...hmInterviewDigest ? { hmInterviewDigest } : {}, factTables, pendingActions, ...pace ? { pace } : {} };
+}
+function actionQueueFromInputs(inputs, rows, asOf, states = {}) {
+  const covered = new Set(inputs.pendingActions.map((a) => a.candidateId).filter((id) => !!id));
+  return generateUnifiedActionQueue({
+    hmActions: inputs.pendingActions,
+    explanations: /* @__PURE__ */ new Map(),
+    requisitions: rows.requisitions,
+    users: rows.users,
+    datasetId: "server",
+    includeManualActions: false,
+    paceActions: paceActions(inputs.pace, rows.requisitions, rows.users, covered),
+    states,
+    now: asOf
+  });
+}
+function actionQueueFromRows(prepared, asOf, states) {
+  return actionQueueFromInputs(actionQueueInputs(prepared, asOf), prepared, asOf, states);
+}
+function actionsInScope(actions, requisitions, filters) {
+  const inScope = new Set(reqsOwnedBySelected(reqsInDimensionScope(requisitions, filters), filters.recruiterIds).map((r) => r.req_id));
+  return actions.filter((a) => !a.req_id || inScope.has(a.req_id));
 }
 
 // src/shared/mcpQueries.ts
@@ -14916,10 +16700,30 @@ function scopeRows(rows, scope) {
     events: rows.events.filter((event) => ids.has(event.req_id))
   };
 }
+var QUEUE_CACHE = /* @__PURE__ */ new WeakMap();
+var activeTimezone = () => typeof process !== "undefined" && process.env ? process.env.TZ ?? "" : "";
+function scopedActionQueue(rows, scopedRequisitions, filters, now) {
+  let queue;
+  const tz = activeTimezone();
+  const kept = QUEUE_CACHE.get(rows.events);
+  if (kept && kept.requisitions === rows.requisitions && kept.config === rows.config && kept.asOfMs === now.getTime() && kept.tz === tz) {
+    queue = kept.queue;
+  } else {
+    try {
+      queue = actionQueueFromRows(rows, now);
+    } catch (err) {
+      console.error("[mcpQueries] action queue failed:", err instanceof Error ? err.message : err);
+      return void 0;
+    }
+    QUEUE_CACHE.set(rows.events, { requisitions: rows.requisitions, config: rows.config, asOfMs: now.getTime(), tz, queue });
+  }
+  return actionsInScope(queue, scopedRequisitions, filters);
+}
 function filteredPack(rows, scope, options) {
   const scoped = scopeRows(rows, scope);
   const { requisitions, candidates, events, users, config } = scoped;
   const filters = { ...scope.filters, useWeighted: false, normalizeByLoad: false };
+  const actionQueue = scopedActionQueue(rows, requisitions, filters, options.now);
   const hmFriction = calculateHMFrictionMetrics(requisitions, events, users, filters, config, candidates, {
     bookedKits: rows.bookedKits ?? bookedKitsOf(rows.events),
     asOf: options.now
@@ -14937,6 +16741,7 @@ function filteredPack(rows, scope, options) {
     hmFriction,
     stageMapping: config.stageMapping,
     slaPolicies: config.slaPolicies,
+    actionQueue,
     filters: {
       dateRange: filters.dateRange,
       dateRangePreset: options.dateRangePreset,
@@ -14952,10 +16757,21 @@ function filteredPack(rows, scope, options) {
   return { pack, violations: checkFactPackForPII(pack) };
 }
 var dateKey = (d) => format(d, "yyyy-MM-dd");
-function funnelFilters(scope, weeks, now) {
+function funnelWindow(options) {
+  const { now, range } = options;
+  if (range) {
+    const startDate = startOfWeek(range.startDate);
+    const endDate = new Date(Math.min(endOfWeek(range.endDate).getTime(), now.getTime()));
+    if (startDate.getTime() > endDate.getTime()) return { startDate, endDate, weeks: 0 };
+    return { startDate, endDate, weeks: eachWeekOfInterval({ start: startDate, end: endDate }).length };
+  }
+  const weeks = Math.max(1, Math.min(104, Math.floor(options.weeks ?? 6)));
+  return { startDate: startOfWeek(subWeeks(now, weeks - 1)), endDate: now, weeks };
+}
+function funnelFilters(scope, window) {
   return {
     ...scope.filters,
-    dateRange: { startDate: startOfWeek(subWeeks(now, weeks - 1)), endDate: now },
+    dateRange: { startDate: window.startDate, endDate: window.endDate },
     useWeighted: false,
     normalizeByLoad: false
   };
@@ -15007,16 +16823,17 @@ function funnelRows(rows, filter, allEvents, now) {
   });
 }
 function funnelWeekly(rows, scope, options) {
-  const weeks = Math.max(1, Math.min(104, Math.floor(options.weeks ?? 6)));
+  const window = funnelWindow(options);
+  const weeks = window.weeks;
   const groupBy = options.groupBy ?? "none";
   const scoped = scopeRows(rows, scope);
-  const filter = funnelFilters(scope, weeks, options.now);
+  const filter = funnelFilters(scope, window);
   const result = {
-    weeks: funnelRows(scoped, filter, rows.events, options.now),
+    weeks: weeks > 0 ? funnelRows(scoped, filter, rows.events, options.now) : [],
     definitions: funnelDefinitions,
     window: { start: dateKey(filter.dateRange.startDate), end: dateKey(filter.dateRange.endDate), weeks }
   };
-  if (groupBy === "none") return result;
+  if (groupBy === "none" || weeks === 0) return result;
   const inScope = scoped.requisitions.filter((req) => matchesFilters(req, filter));
   const groups = /* @__PURE__ */ new Map();
   for (const req of inScope) {
@@ -15222,9 +17039,6 @@ function outreachPackFromRows(input) {
   }
   return { ...section, by_company: byCompany };
 }
-
-// src/productivity-dashboard/services/cohortConstants.ts
-var MIN_COHORT_HIRES = 5;
 
 // src/productivity-dashboard/services/interviewContext.ts
 var MEDIANS_CACHE = /* @__PURE__ */ new WeakMap();
@@ -15909,7 +17723,7 @@ function editDistance(a, b) {
   }
   return previous[b.length];
 }
-function closestMatches(query, candidates, n = 3) {
+function closestMatches(query, candidates, n2 = 3) {
   const q = normalizedText(query);
   const qTokens = tokens(query);
   const scored = candidates.map((candidate) => {
@@ -15920,7 +17734,7 @@ function closestMatches(query, candidates, n = 3) {
     return { candidate, overlap, distance: editDistance(q, c) };
   });
   const limit = Math.max(2, Math.floor(q.length / 3));
-  return scored.filter((s) => s.overlap > 0 || s.distance <= limit).sort((a, b) => b.overlap - a.overlap || a.distance - b.distance || a.candidate.localeCompare(b.candidate)).slice(0, n).map((s) => s.candidate);
+  return scored.filter((s) => s.overlap > 0 || s.distance <= limit).sort((a, b) => b.overlap - a.overlap || a.distance - b.distance || a.candidate.localeCompare(b.candidate)).slice(0, n2).map((s) => s.candidate);
 }
 function anonLabelsFrom(maps) {
   return (userId) => maps.hms.get(userId) ?? maps.recruiters.get(userId);
@@ -16040,19 +17854,20 @@ function unresolvedPersonError(kind, query, index, showPeopleNames) {
 }
 function resolvePeople(kind, inputs, index, ctx) {
   const keep = kind === "hiring_manager" ? isHiringManagerRecord : isRecruiterRecord;
+  const param = kind === "hiring_manager" ? "hiring_managers" : "recruiters";
   const ids = /* @__PURE__ */ new Set();
   const echo = [];
   for (const input of inputs) {
     if (!input || !input.trim()) continue;
     const records = recordsFor(input, index);
-    if (records.length === 0) return { ok: false, error: unresolvedPersonError(kind, input, index, ctx.showPeopleNames) };
+    if (records.length === 0) return { ok: false, error: unresolvedPersonError(kind, input, index, ctx.showPeopleNames), code: "unknown_person", param };
     if (personKeys(records, index).size > 1 && !index.byId.has(input.trim())) {
-      return { ok: false, error: `"${input}" matches more than one person. Use an email or id.` };
+      return { ok: false, error: `"${input}" matches more than one person. Use an email or id.`, code: "ambiguous_person", param };
     }
     const kept = records.filter(keep);
     if (kept.length === 0) {
       const noun = kind === "hiring_manager" ? "a hiring manager" : "a recruiter";
-      return { ok: false, error: `"${input}" is not ${noun} in PlatoVue.` };
+      return { ok: false, error: `"${input}" is not ${noun} in PlatoVue.`, code: "unknown_person", param };
     }
     const matched = kept.map((u) => ({
       id: u.user_id,
@@ -16079,7 +17894,7 @@ function chartNodeFor(records, payload) {
 }
 function expandReports(hmInputs, index, payload, showPeopleNames) {
   if (!payload || payload.nodes.length === 0) {
-    return { ok: false, error: "include_reports needs a published organization chart (Settings \u2192 Organization structure). None is published." };
+    return { ok: false, error: "include_reports needs a published organization chart (Settings \u2192 Organization structure). None is published.", code: "no_org_chart", param: "include_reports" };
   }
   const ids = /* @__PURE__ */ new Set();
   for (const input of hmInputs) {
@@ -16087,7 +17902,7 @@ function expandReports(hmInputs, index, payload, showPeopleNames) {
     const node = chartNodeFor(records, payload);
     if (!node) {
       const label = showPeopleNames ? `"${input}"` : "That manager";
-      return { ok: false, error: `${label} is not in the organization chart, so include_reports cannot follow their reporting line.` };
+      return { ok: false, error: `${label} is not in the organization chart, so include_reports cannot follow their reporting line.`, code: "not_in_org_chart", param: "include_reports" };
     }
     for (const nodeId of orgScopeNodeIds(payload.nodes, node.id, "all")) {
       for (const userId of orgMatchIds(payload.matches[nodeId])) {
@@ -16130,10 +17945,10 @@ function resolveDepartments(inputs, requisitions) {
       continue;
     }
     const closest = closestMatches(input, [.../* @__PURE__ */ new Set([...functions.values(), ...costCenters.values()])]);
-    return { ok: false, error: `No department or cost center matched "${input}".${closest.length ? ` Closest: ${closest.join(", ")}` : ""}` };
+    return { ok: false, error: `No department or cost center matched "${input}".${closest.length ? ` Closest: ${closest.join(", ")}` : ""}`, code: "unknown_department", param: "departments" };
   }
   if (fnValues.length && ccValues.length) {
-    return { ok: false, error: "departments mixed Greenhouse departments with cost centers. Give one kind at a time: the two filters would otherwise have to both hold on every requisition." };
+    return { ok: false, error: "departments mixed Greenhouse departments with cost centers. Give one kind at a time: the two filters would otherwise have to both hold on every requisition.", code: "mixed_department_kinds", param: "departments" };
   }
   return { ok: true, functions: [...new Set(fnValues)], costCenters: [...new Set(ccValues)], echo };
 }
@@ -16158,7 +17973,7 @@ function resolveReqIds(inputs, requisitions) {
     if (!input || !input.trim()) continue;
     const key = normalizedText(input);
     const req = index.get(key) ?? (/^\d+$/.test(key) ? index.get(`gh-job-${key}`) : void 0);
-    if (!req) return { ok: false, error: `No requisition matched "${input}". Give a JR number, a Greenhouse job id or a PlatoVue req id.` };
+    if (!req) return { ok: false, error: `No requisition matched "${input}". Give a JR number, a Greenhouse job id or a PlatoVue req id.`, code: "unknown_requisition", param: "req_ids" };
     reqIds.add(req.req_id);
     echo.push({ input, req_id: req.req_id, req_number: req.req_number ?? null });
   }
@@ -16168,16 +17983,18 @@ function resolveScope(input, ctx) {
   const timezone = ctx.timezone && isValidTimeZone(ctx.timezone) ? ctx.timezone : "UTC";
   let dateRange;
   if (input.start_date || input.end_date) {
-    if (!input.start_date || !input.end_date) return { ok: false, error: "Give both start_date and end_date (YYYY-MM-DD)." };
+    if (!input.start_date || !input.end_date) return { ok: false, error: "Give both start_date and end_date (YYYY-MM-DD).", code: "invalid_date", param: input.start_date ? "end_date" : "start_date" };
     let start;
     let end;
+    let param = "start_date";
     try {
       start = zonedDayBounds(input.start_date, timezone);
+      param = "end_date";
       end = zonedDayBounds(input.end_date, timezone);
     } catch (error) {
-      return { ok: false, error: error.message };
+      return { ok: false, error: error.message, code: "invalid_date", param };
     }
-    if (start.start.getTime() > end.end.getTime()) return { ok: false, error: "start_date is after end_date." };
+    if (start.start.getTime() > end.end.getTime()) return { ok: false, error: "start_date is after end_date.", code: "invalid_date_range", param: "start_date" };
     dateRange = { startDate: start.start, endDate: end.end };
   } else {
     dateRange = defaultDateRange(ctx.now, timezone, input.period === "last_365d" ? 365 : 90);
@@ -16190,7 +18007,7 @@ function resolveScope(input, ctx) {
   let hiringManagerIds = hms.ids;
   const includeReports = !!input.include_reports;
   if (includeReports) {
-    if (hms.ids.length === 0) return { ok: false, error: "include_reports needs at least one hiring manager." };
+    if (hms.ids.length === 0) return { ok: false, error: "include_reports needs at least one hiring manager.", code: "hiring_manager_required", param: "hiring_managers" };
     const expanded = expandReports((input.hiring_managers ?? []).filter((v) => v && v.trim()), index, ctx.orgStructure, ctx.showPeopleNames);
     if (!expanded.ok) return expanded;
     hiringManagerIds = [.../* @__PURE__ */ new Set([...hms.ids, ...expanded.ids])];
@@ -16248,13 +18065,15 @@ var BLUEPRINT_PATH = "/plan/hiring-blueprint";
 var CONFIDENCES = [50, 75, 90];
 var clean = (v) => typeof v === "string" ? v.trim() : "";
 var uniq = (values) => [...new Set(values.filter((v) => !!v))].sort((a, b) => a.localeCompare(b));
-function resolveValue(label, wanted, present) {
+function resolveValue(param, label, wanted, present) {
   const hit = present.find((v) => v.toLowerCase() === wanted.toLowerCase());
   if (hit) return { ok: true, value: hit };
   const near = closestMatches(wanted, present);
   return {
     ok: false,
     error: `No ${label} named "${wanted}" in this organization's requisitions.${near.length ? ` Did you mean: ${near.join(", ")}?` : ` Available: ${present.slice(0, 12).join(", ")}${present.length > 12 ? ", ..." : ""}.`}`,
+    code: param === "function" ? "unknown_function" : "invalid_plan",
+    param,
     ...near.length ? { did_you_mean: near } : {}
   };
 }
@@ -16280,30 +18099,30 @@ function benchmarksFor(rows) {
 var utcDayOf = (date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 function blueprintFromRows(rows, input, options) {
   const present = blueprintOptions(rows);
-  if (present.functions.length === 0) return { ok: false, error: "This organization has no requisitions with a function recorded, so there is no role to plan." };
+  if (present.functions.length === 0) return { ok: false, error: "This organization has no requisitions with a function recorded, so there is no role to plan.", code: "invalid_plan" };
   const wantedFunction = clean(input.function);
-  if (!wantedFunction) return { ok: false, error: `Name the function. Available: ${present.functions.slice(0, 12).join(", ")}.` };
-  const fn = resolveValue("function", wantedFunction, present.functions);
+  if (!wantedFunction) return { ok: false, error: `Name the function. Available: ${present.functions.slice(0, 12).join(", ")}.`, code: "unknown_function", param: "function" };
+  const fn = resolveValue("function", "function", wantedFunction, present.functions);
   if (!fn.ok) return fn;
-  const resolveOptional = (label, raw, values) => {
+  const resolveOptional = (param, label, raw, values) => {
     const wanted = clean(raw);
-    return wanted ? resolveValue(label, wanted, values) : { ok: true, value: "" };
+    return wanted ? resolveValue(param, label, wanted, values) : { ok: true, value: "" };
   };
-  const level2 = resolveOptional(`level in ${fn.value}`, input.level, present.levelsOf(fn.value));
+  const level2 = resolveOptional("level", `level in ${fn.value}`, input.level, present.levelsOf(fn.value));
   if (!level2.ok) return level2;
-  const family = resolveOptional("job family", input.job_family, present.families);
+  const family = resolveOptional("job_family", "job family", input.job_family, present.families);
   if (!family.ok) return family;
-  const location = resolveOptional("location type", input.location_type, present.locations);
+  const location = resolveOptional("location_type", "location type", input.location_type, present.locations);
   if (!location.ok) return location;
-  const office = resolveOptional("office", input.office, present.offices);
+  const office = resolveOptional("office", "office", input.office, present.offices);
   if (!office.ok) return office;
   const hires = input.hires === void 0 || input.hires === null ? 1 : input.hires;
-  if (!Number.isInteger(hires) || hires < 1 || hires > QUESTION_MAX_HIRES) return { ok: false, error: `hires must be a whole number from 1 to ${QUESTION_MAX_HIRES}.` };
+  if (!Number.isInteger(hires) || hires < 1 || hires > QUESTION_MAX_HIRES) return { ok: false, error: `hires must be a whole number from 1 to ${QUESTION_MAX_HIRES}.`, code: "invalid_plan", param: "hires" };
   const confidence = input.confidence === void 0 || input.confidence === null ? 75 : input.confidence;
-  if (!CONFIDENCES.includes(confidence)) return { ok: false, error: "confidence must be 50, 75 or 90." };
+  if (!CONFIDENCES.includes(confidence)) return { ok: false, error: "confidence must be 50, 75 or 90.", code: "invalid_plan", param: "confidence" };
   const startBy = clean(input.start_by);
   const target = startBy ? parseDay(/^\d{4}-\d{2}-\d{2}$/.test(startBy) ? startBy : null) : null;
-  if (startBy && (!target || target.toISOString().slice(0, 10) !== startBy)) return { ok: false, error: "start_by must be a real date as YYYY-MM-DD." };
+  if (startBy && (!target || target.toISOString().slice(0, 10) !== startBy)) return { ok: false, error: "start_by must be a real date as YYYY-MM-DD.", code: "invalid_plan", param: "start_by" };
   const profile = { function: fn.value, level: level2.value, jobFamily: family.value, locationType: location.value, office: office.value || void 0 };
   const kickoff = utcDayOf(options.now);
   const benchmarks = benchmarksFor(rows);
@@ -16311,7 +18130,7 @@ function blueprintFromRows(rows, input, options) {
   try {
     plan = buildBlueprint({ profile, hires, kickoff, target, confidence, benchmarks, hmFriction: [], config: rows.config, outreach: null });
   } catch (error) {
-    if (error instanceof NoMeasuredHiresError) return { ok: false, error: error.message };
+    if (error instanceof NoMeasuredHiresError) return { ok: false, error: error.message, code: "invalid_plan" };
     throw error;
   }
   const summary = summarizeBlueprint(plan, { profile, hires, confidence, kickoff });
@@ -16350,6 +18169,1198 @@ ${result.error}
   return { matched: true, parsed: read, result, answer_markdown: blueprintAnswerMarkdown(result.summary, { notes, lead }) };
 }
 
+// src/productivity-dashboard/services/weeklyOutreachLine.ts
+var WEEKLY_OUTREACH_EARLIER_WEEKS = 4;
+var WEEKLY_OUTREACH_WINDOW = { kind: "recent", count: WEEKLY_OUTREACH_EARLIER_WEEKS + 1 };
+var WEEKLY_OUTREACH_MIN_COMPARED = 2;
+var OUTREACH_WEEK_NOT_FINAL_NOTE = "Last week is not fully synced from Juicebox yet.";
+var WEEK_MS2 = 7 * 864e5;
+function noLine(state, note, recruiterScoped) {
+  return {
+    state,
+    weekOf: null,
+    contacted: null,
+    priorWeeksCompared: 0,
+    priorAvgContacted: null,
+    changePct: null,
+    repliedSoFar: null,
+    positiveSoFar: null,
+    stillInSequences: null,
+    agentAuto: null,
+    agentAutoPct: null,
+    firstWeekSynced: false,
+    mayBeIncomplete: false,
+    recruiterScoped,
+    note
+  };
+}
+function weeklyOutreachFacts(summary, read, audience = { isAdmin: false }) {
+  if (!summary || summary.status.kind === "unavailable") return null;
+  const recruiterScoped = summary.scope.narrowedBy.includes("Recruiters");
+  if (summary.status.kind === "not_connected") return noLine("not_connected", null, recruiterScoped);
+  const notNarrowed = summary.scope.notNarrowedBy;
+  if (notNarrowed.length > 0) {
+    const [scope] = outreachCopy.scope(summary);
+    return noLine("filtered_out", `${scope} Outreach is left out of this report while ${notNarrowed.length === 1 ? "that filter is" : "those filters are"} on.`, recruiterScoped);
+  }
+  if (summary.status.kind !== "ready") return noLine("unavailable", outreachCopy.status(summary, audience)?.text ?? null, recruiterScoped);
+  const last = summary.weeks[summary.weeks.length - 1];
+  if (!last) return noLine("unavailable", null, recruiterScoped);
+  if (!last.counts) return noLine("unavailable", `The week of ${weekLabel(last.weekStart)} is not synced from Juicebox, so its outreach is unknown, not zero.`, recruiterScoped);
+  if (!isOutreachWeekFinal(read, last.weekStart)) return noLine("unavailable", OUTREACH_WEEK_NOT_FINAL_NOTE, recruiterScoped);
+  const before = summary.weeks.slice(0, -1).slice(-WEEKLY_OUTREACH_EARLIER_WEEKS);
+  const completeness = before.map((week) => outreachWeekCompleteness(week, read));
+  const earlier = before.filter((_, i) => completeness[i] === "complete");
+  const floor = last.truncated || completeness.includes("truncated");
+  const compared = !floor && earlier.length >= WEEKLY_OUTREACH_MIN_COMPARED ? earlier : [];
+  const counts = last.counts;
+  const average = compared.length ? compared.reduce((sum, week) => sum + week.counts.contacted, 0) / compared.length : null;
+  return {
+    state: "ok",
+    weekOf: last.weekStart,
+    contacted: counts.contacted,
+    priorWeeksCompared: compared.length,
+    priorAvgContacted: average === null ? null : Math.round(average),
+    changePct: average !== null && average > 0 ? Math.round((counts.contacted - average) / average * 100) : null,
+    repliedSoFar: counts.replied,
+    positiveSoFar: counts.interested,
+    stillInSequences: counts.stillRunning,
+    agentAuto: counts.byEnrolledBy.agent_auto,
+    agentAutoPct: counts.contacted > 0 ? Math.round(counts.byEnrolledBy.agent_auto / counts.contacted * 100) : null,
+    firstWeekSynced: earlier.length === 0 && summary.coverage.firstWeek === last.weekStart,
+    mayBeIncomplete: last.truncated,
+    recruiterScoped,
+    note: null
+  };
+}
+var n = (value) => value.toLocaleString();
+var averageText = (facts) => facts.priorAvgContacted === 0 ? "under 1" : n(facts.priorAvgContacted ?? 0);
+function comparison(facts, style) {
+  const k = facts.priorWeeksCompared;
+  if (facts.priorAvgContacted === null || k === 0) {
+    return style === "update" && facts.firstWeekSynced ? ", the first full week synced from Juicebox" : "";
+  }
+  if (facts.changePct === null) {
+    return (facts.contacted ?? 0) > 0 ? `, up from none in the ${k} weeks before` : `, none in the ${k} weeks before either`;
+  }
+  const average = `the ${k}-week average of ${averageText(facts)}`;
+  if (facts.changePct === 0) return `, level with ${average}`;
+  const size = `${Math.abs(facts.changePct)}%`;
+  if (style === "update") return `, ${size} ${facts.changePct > 0 ? "above" : "below"} ${average}`;
+  return `, ${facts.changePct > 0 ? "up" : "down"} ${size} on ${average}`;
+}
+function weeklyUpdateOutreachLine(facts, reportWeekStart) {
+  if (facts?.state !== "ok" || facts.contacted === null || !facts.weekOf) return null;
+  const contacted = facts.contacted;
+  const when = facts.weekOf === reportWeekStart ? "last week" : `in the week of ${weekLabel(facts.weekOf)}`;
+  const parts = [`Outreach (Juicebox): ${n(contacted)} ${contacted === 1 ? "person" : "people"} put into outreach ${when}${comparison(facts, "update")}.`];
+  if (contacted > 0) {
+    const replied = facts.repliedSoFar ?? 0;
+    parts.push(replied === 0 ? (facts.stillInSequences ?? 0) > 0 ? "No replies yet." : "No replies." : `${n(replied)} ${replied === 1 ? "has" : "have"} replied so far, ${n(facts.positiveSoFar ?? 0)} positive.`);
+    parts.push(`Agents put ${n(facts.agentAuto ?? 0)} of them into outreach with no one approving.`);
+  }
+  if (facts.mayBeIncomplete) parts.push("Juicebox's 100-row limit was reached that week, so the counts may be incomplete.");
+  return parts.join(" ");
+}
+
+// src/productivity-dashboard/services/weeklyHiringUpdateService.ts
+var WEEKLY_SERIES_WEEKS = 26;
+var SINCE_ANCHOR_MONTHS = 6;
+var TWELVE_MONTH_WINDOW = 12;
+var PIPELINE_PUSH_MIN_ACTIVE = 5;
+var PIPELINE_PUSH_WEEKS = 4;
+var PIPELINE_PUSH_MAX_ROWS = 6;
+function monthKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function monthKeyToDate(key) {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1);
+}
+function monthLabel2(key) {
+  return format(monthKeyToDate(key), "MMM yyyy");
+}
+function monthName(key, referenceYear) {
+  const d = monthKeyToDate(key);
+  return d.getFullYear() === referenceYear ? format(d, "MMMM") : format(d, "MMMM yyyy");
+}
+function weekLabel2(d) {
+  return format(d, "MMM d");
+}
+function addMonthsToKey(key, months) {
+  const d = monthKeyToDate(key);
+  return monthKey(new Date(d.getFullYear(), d.getMonth() + months, 1));
+}
+function buildWeeklyHiringUpdate(inputs) {
+  const { requisitions, candidates, events, users, config, filters, asOf } = inputs;
+  const thisWeekStart = startOfWeek(asOf);
+  const lastWeekStart = subWeeks(thisWeekStart, 1);
+  const lastWeekEnd = endOfWeek(lastWeekStart);
+  const reqById = new Map(requisitions.map((r) => [r.req_id, r]));
+  const userName = new Map(users.map((u) => [u.user_id, u.name]));
+  const cohort = candidates.filter((c) => candidateMatchesFilters(c, reqById.get(c.req_id), filters));
+  const filteredReqs = requisitions.filter((r) => matchesFilters(r, filters));
+  const filteredReqIds = new Set(filteredReqs.map((r) => r.req_id));
+  const hires = cohort.filter((c) => isEffectiveHire(c) && c.hired_at != null);
+  const hireSeries = inputs.hireHistory ? inputs.hireHistory.filter((c) => isEffectiveHire(c) && c.hired_at != null && candidateMatchesFilters(c, reqById.get(c.req_id), filters)) : hires;
+  const completeFrom = inputs.hiresCompleteFrom ?? null;
+  const monthly = buildMonthlySeries(hireSeries, asOf, completeFrom);
+  const historyNote = completeFrom && hireSeries.some((c) => c.hired_at < completeFrom) && monthly.length > 0 ? `Hires before ${format(monthKeyToDate(monthly[0].month), "MMMM yyyy")} are not all loaded here, so these charts start there.` : null;
+  const monthlyByKey = new Map(monthly.map((p) => [p.month, p.hires]));
+  const lastClosedMonthKey = monthKey(subMonths(startOfMonth(asOf), 1));
+  const lastClosedMonth = buildClosedMonthSummary(monthly, lastClosedMonthKey);
+  const sinceAnchor = buildSinceAnchor(monthlyByKey, monthly, asOf, lastClosedMonthKey);
+  const weeklyCounts = /* @__PURE__ */ new Map();
+  let thisWeekToDate = 0;
+  for (const c of hireSeries) {
+    const wk = startOfWeek(c.hired_at).getTime();
+    weeklyCounts.set(wk, (weeklyCounts.get(wk) ?? 0) + 1);
+    if (wk === thisWeekStart.getTime() && c.hired_at <= asOf) thisWeekToDate += 1;
+  }
+  const weekly = [];
+  for (let i = WEEKLY_SERIES_WEEKS - 1; i >= 0; i -= 1) {
+    const weekStart = subWeeks(lastWeekStart, i);
+    if (completeFrom && weekStart < completeFrom) continue;
+    weekly.push({
+      weekStart,
+      label: weekLabel2(weekStart),
+      hires: weeklyCounts.get(weekStart.getTime()) ?? 0,
+      isRecord: false
+    });
+  }
+  const recordWeek = markRecordWeek(weekly);
+  const lastWeek = weeklyCounts.get(lastWeekStart.getTime()) ?? 0;
+  const activity = buildActivity(candidates, events, requisitions, filters, lastWeekStart, lastWeekEnd, asOf, inputs.interviewStages, config.countScorecardOnlyInterviews ?? true, config.timezone, inputs.bookedKits, config.interviewSteps);
+  const rolesFilled = buildRolesFilled(hires, reqById, userName, lastWeekStart, lastWeekEnd);
+  const offers = buildOffersOut(cohort, asOf, lastWeekStart);
+  const pipelinePushes = buildPipelinePushes(cohort, events, filteredReqs, filteredReqIds, config, lastWeekStart, lastWeekEnd);
+  const pack = {
+    generatedAt: asOf,
+    window: {
+      asOf,
+      lastWeekStart,
+      lastWeekEnd,
+      thisWeekStart,
+      lastWeekLabel: `${weekLabel2(lastWeekStart)} \u2013 ${weekLabel2(lastWeekEnd)}`
+    },
+    hires: {
+      monthly,
+      historyNote,
+      lastClosedMonth,
+      sinceAnchor,
+      weekly,
+      recordWeek,
+      lastWeek,
+      thisWeekToDate
+    },
+    activity,
+    rolesFilled,
+    offers,
+    pipelinePushes
+  };
+  return withWeeklyOutreach(
+    { ...pack, narrative: buildNarrative(pack) },
+    weeklyOutreachFacts(inputs.outreach, inputs.outreachRead, inputs.outreachAudience)
+  );
+}
+function withWeeklyOutreach(pack, facts) {
+  if (!facts) return pack;
+  return {
+    ...pack,
+    outreach: facts,
+    narrative: { ...pack.narrative, outreach: weeklyUpdateOutreachLine(facts, format(pack.window.lastWeekStart, "yyyy-MM-dd")) }
+  };
+}
+function buildMonthlySeries(allHires, asOf, completeFrom = null) {
+  const hires = allHires.filter((c) => c.hired_at <= asOf);
+  if (hires.length === 0) return [];
+  const counts = /* @__PURE__ */ new Map();
+  let earliest = hires[0].hired_at;
+  for (const c of hires) {
+    const key2 = monthKey(c.hired_at);
+    counts.set(key2, (counts.get(key2) ?? 0) + 1);
+    if (c.hired_at < earliest) earliest = c.hired_at;
+  }
+  const points = [];
+  const endKey = monthKey(asOf);
+  let key = monthKey(earliest);
+  if (completeFrom) {
+    const firstWhole = startOfMonth(completeFrom).getTime() === completeFrom.getTime() ? monthKey(completeFrom) : addMonthsToKey(monthKey(completeFrom), 1);
+    if (firstWhole > key) key = firstWhole;
+  }
+  if (key > endKey) return [];
+  for (let guard = 0; guard < 600; guard += 1) {
+    points.push({ month: key, label: monthLabel2(key), hires: counts.get(key) ?? 0, ...key === endKey ? { soFar: true } : {} });
+    if (key >= endKey) break;
+    key = addMonthsToKey(key, 1);
+  }
+  return points;
+}
+function buildClosedMonthSummary(monthly, closedKey) {
+  const index = monthly.findIndex((p) => p.month === closedKey);
+  if (index < 0) return null;
+  const point = monthly[index];
+  const prior = index > 0 ? monthly[index - 1] : null;
+  const referenceYear = monthKeyToDate(point.month).getFullYear();
+  const window = monthly.slice(Math.max(0, index - (TWELVE_MONTH_WINDOW - 1)), index);
+  const priorMonthsCompared = window.length;
+  const isTwelveMonthHigh = priorMonthsCompared === TWELVE_MONTH_WINDOW - 1 && window.every((p) => point.hires > p.hires);
+  return {
+    month: point.month,
+    label: point.label,
+    name: monthName(point.month, referenceYear),
+    hires: point.hires,
+    priorMonth: prior?.month ?? null,
+    priorMonthName: prior ? monthName(prior.month, referenceYear) : null,
+    priorMonthHires: prior?.hires ?? null,
+    priorMonthsCompared,
+    isTwelveMonthHigh,
+    consecutiveRecordMonths: countRecordStreak(monthly, index)
+  };
+}
+function countRecordStreak(monthly, index) {
+  let streak = 0;
+  for (let i = index; i > 0; i -= 1) {
+    const best = Math.max(...monthly.slice(0, i).map((p) => p.hires));
+    if (monthly[i].hires > best) streak += 1;
+    else break;
+  }
+  return streak;
+}
+function buildSinceAnchor(monthlyByKey, monthly, asOf, closedKey) {
+  if (monthly.length === 0 || !monthlyByKey.has(closedKey)) return null;
+  const anchorKey = addMonthsToKey(monthKey(asOf), -(SINCE_ANCHOR_MONTHS - 1));
+  const firstKey = monthly[0].month;
+  const effectiveAnchor = anchorKey < firstKey ? firstKey : anchorKey;
+  if (effectiveAnchor > closedKey) return null;
+  let total = 0;
+  let months = 0;
+  let key = effectiveAnchor;
+  while (key <= closedKey) {
+    total += monthlyByKey.get(key) ?? 0;
+    months += 1;
+    key = addMonthsToKey(key, 1);
+  }
+  const referenceYear = monthKeyToDate(closedKey).getFullYear();
+  return {
+    anchorMonth: effectiveAnchor,
+    anchorName: monthName(effectiveAnchor, referenceYear),
+    throughMonth: closedKey,
+    throughName: monthName(closedKey, referenceYear),
+    months,
+    hires: total
+  };
+}
+function markRecordWeek(weekly) {
+  let best = -1;
+  let bestIndex = -1;
+  weekly.forEach((w, i) => {
+    if (w.hires >= best) {
+      best = w.hires;
+      bestIndex = i;
+    }
+  });
+  if (bestIndex < 0 || best <= 0) return null;
+  weekly[bestIndex].isRecord = true;
+  const point = weekly[bestIndex];
+  return { weekStart: point.weekStart, label: point.label, hires: point.hires, weeksCompared: weekly.length };
+}
+function buildActivity(candidates, events, requisitions, filters, lastWeekStart, lastWeekEnd, asOf, interviewStages, countScorecardOnlyInterviews, timezone, bookedKits, interviewSteps) {
+  const trends = calculateWeeklyTrends(candidates, events, requisitions, {
+    ...filters,
+    dateRange: { startDate: lastWeekStart, endDate: lastWeekEnd }
+  }, void 0, void 0, { now: asOf, interviewStages, countScorecardOnlyInterviews, timezone, bookedKits, interviewSteps });
+  const week = trends.find((t) => t.weekStart.getTime() === lastWeekStart.getTime()) ?? null;
+  if (!week) {
+    return {
+      recruiterScreens: null,
+      teamScreens: null,
+      interviews: null,
+      recruiterScreensEntered: null,
+      teamScreensEntered: null,
+      interviewsEntered: null,
+      applicationsReceived: null
+    };
+  }
+  return {
+    recruiterScreens: week.screens,
+    teamScreens: week.submissions,
+    interviews: week.onsites,
+    recruiterScreensEntered: week.screensEntered,
+    teamScreensEntered: week.submissionsEntered,
+    interviewsEntered: week.onsitesEntered,
+    applicationsReceived: week.applicants
+  };
+}
+function buildRolesFilled(hires, reqById, userName, lastWeekStart, lastWeekEnd) {
+  const resolveName = (id) => {
+    if (isPlaceholderRecruiterId(id)) return null;
+    const name = userName.get(id)?.trim();
+    return name && name.length > 0 ? name : null;
+  };
+  const rows = [];
+  for (const c of hires) {
+    if (c.hired_at < lastWeekStart || c.hired_at > lastWeekEnd) continue;
+    const req = reqById.get(c.req_id);
+    rows.push({
+      candidateId: c.candidate_id,
+      atsCandidateId: c.ats_candidate_id ?? null,
+      reqId: c.req_id,
+      reqNumber: req ? reqDisplayId(req) : c.req_id,
+      reqTitle: req?.req_title ?? c.req_id,
+      hiringManagerName: resolveName(req?.hiring_manager_id),
+      recruiterName: resolveName(getCandidateRecruiterId(c, req)),
+      kind: headcountKindOf(req),
+      hiredAt: c.hired_at
+    });
+  }
+  rows.sort((a, b) => a.reqTitle.localeCompare(b.reqTitle));
+  const groups = [];
+  for (const kind of HEADCOUNT_KIND_ORDER) {
+    const groupRows = rows.filter((r) => r.kind === kind);
+    if (groupRows.length === 0) continue;
+    groups.push({ kind, label: HEADCOUNT_GROUP_LABEL[kind], count: groupRows.length, rows: groupRows });
+  }
+  return { total: rows.length, rows, groups };
+}
+function offerResolvedAt(c) {
+  const extended = c.offer_extended_at;
+  if (!extended) return null;
+  const stamps = [c.offer_accepted_at, c.offer_declined_at, c.withdrawn_at, c.rejected_at, c.hired_at];
+  let earliest = null;
+  for (const t of stamps) {
+    if (!t || t < extended) continue;
+    if (!earliest || t < earliest) earliest = t;
+  }
+  return earliest;
+}
+var TERMINAL_DISPOSITIONS = /* @__PURE__ */ new Set([
+  "Hired" /* Hired */,
+  "Rejected" /* Rejected */,
+  "Withdrawn" /* Withdrawn */,
+  "Transferred" /* Transferred */
+]);
+function isLiveOfferAt(c, asOf) {
+  if (!c.offer_extended_at || c.offer_extended_at > asOf) return false;
+  if (c.hired_at || c.rejected_at || c.withdrawn_at) return false;
+  if (isEffectiveHire(c)) return false;
+  if (TERMINAL_DISPOSITIONS.has(c.disposition)) return false;
+  return offerOutcomeOf(c).outcome === "pending";
+}
+function buildOffersOut(cohort, asOf, lastWeekStart) {
+  const withOffers = cohort.filter((c) => c.offer_extended_at != null);
+  const liveNow = withOffers.filter((c) => isLiveOfferAt(c, asOf)).length;
+  let unplaceable = 0;
+  const placeable = [];
+  for (const c of withOffers) {
+    const resolved = offerResolvedAt(c);
+    if (resolved == null && !isLiveOfferAt(c, asOf)) {
+      unplaceable += 1;
+      continue;
+    }
+    placeable.push({ extended: c.offer_extended_at, resolved });
+  }
+  let maxPrior = null;
+  let maxPriorWeekStart = null;
+  for (let i = 0; i < WEEKLY_SERIES_WEEKS; i += 1) {
+    const weekStart = subWeeks(lastWeekStart, i);
+    const weekEnd = endOfWeek(weekStart);
+    let count2 = 0;
+    for (const o of placeable) {
+      if (o.extended > weekEnd) continue;
+      if (o.resolved != null && o.resolved <= weekEnd) continue;
+      count2 += 1;
+    }
+    if (maxPrior == null || count2 > maxPrior) {
+      maxPrior = count2;
+      maxPriorWeekStart = weekStart;
+    }
+  }
+  return {
+    liveNow,
+    weeksCompared: WEEKLY_SERIES_WEEKS,
+    maxPriorWeeks: maxPrior,
+    maxPriorWeekStart,
+    isHighestInWindow: maxPrior != null && liveNow > maxPrior,
+    unplaceableOffers: unplaceable
+  };
+}
+function buildPipelinePushes(cohort, events, filteredReqs, filteredReqIds, config, lastWeekStart, lastWeekEnd) {
+  const openReqIds = new Set(filteredReqs.filter(isOpenReq).map((r) => r.req_id));
+  if (openReqIds.size === 0) return [];
+  const titleByReq = new Map(filteredReqs.map((r) => [r.req_id, r.req_title?.trim() || r.req_id]));
+  const activeByTitle = /* @__PURE__ */ new Map();
+  const candidateTitle = /* @__PURE__ */ new Map();
+  for (const c of cohort) {
+    if (!openReqIds.has(c.req_id)) continue;
+    const title = titleByReq.get(c.req_id);
+    if (!title) continue;
+    candidateTitle.set(c.candidate_id, title);
+    if (c.disposition !== "Active" /* Active */) continue;
+    if (c.hired_at || c.rejected_at || c.withdrawn_at) continue;
+    activeByTitle.set(title, (activeByTitle.get(title) ?? 0) + 1);
+  }
+  const titles = new Set(
+    Array.from(activeByTitle.entries()).filter(([, n2]) => n2 >= PIPELINE_PUSH_MIN_ACTIVE).map(([title]) => title)
+  );
+  if (titles.size === 0) return [];
+  const windowStart = subWeeks(lastWeekStart, PIPELINE_PUSH_WEEKS - 1);
+  const entriesByCandidate = groupStageEntries(events, config.stageMapping, { reqIds: openReqIds });
+  const screens = /* @__PURE__ */ new Map();
+  const teamScreens = /* @__PURE__ */ new Map();
+  const offersOut = /* @__PURE__ */ new Map();
+  for (const [candidateId, entries] of entriesByCandidate) {
+    const title = candidateTitle.get(candidateId);
+    if (!title || !titles.has(title)) continue;
+    let lastStage = null;
+    for (const entry of entries) {
+      if (entry.stage === lastStage) continue;
+      lastStage = entry.stage;
+      if (entry.at < windowStart || entry.at > lastWeekEnd) continue;
+      if (entry.stage === "SCREEN" /* SCREEN */) screens.set(title, (screens.get(title) ?? 0) + 1);
+      else if (entry.stage === "HM_SCREEN" /* HM_SCREEN */) teamScreens.set(title, (teamScreens.get(title) ?? 0) + 1);
+      else if (entry.stage === "OFFER" /* OFFER */) offersOut.set(title, (offersOut.get(title) ?? 0) + 1);
+    }
+  }
+  return Array.from(titles).map((title) => ({
+    title,
+    activeCandidates: activeByTitle.get(title) ?? 0,
+    recruiterScreens: screens.get(title) ?? 0,
+    teamScreens: teamScreens.get(title) ?? 0,
+    offersExtended: offersOut.get(title) ?? 0
+  })).sort((a, b) => b.activeCandidates - a.activeCandidates || a.title.localeCompare(b.title)).slice(0, PIPELINE_PUSH_MAX_ROWS);
+}
+var NA2 = "\u2014";
+function num(value) {
+  return value == null ? NA2 : value.toLocaleString();
+}
+function counted(value, singular2, plural4) {
+  return `${num(value)} ${value === 1 ? singular2 : plural4}`;
+}
+function buildNarrative(pack) {
+  const { lastClosedMonth, sinceAnchor, recordWeek, lastWeek, thisWeekToDate } = pack.hires;
+  let month = null;
+  if (lastClosedMonth) {
+    const high = lastClosedMonth.isTwelveMonthHigh ? ", a 12-month high" : "";
+    let vsPrior = "";
+    if (lastClosedMonth.priorMonthHires != null && lastClosedMonth.priorMonthName) {
+      const delta = lastClosedMonth.hires - lastClosedMonth.priorMonthHires;
+      const direction = delta > 0 ? "up" : delta < 0 ? "down" : "level with";
+      vsPrior = `, ${direction} ${direction === "level with" ? "" : "from "}${lastClosedMonth.priorMonthHires} in ${lastClosedMonth.priorMonthName}`;
+    }
+    const streak = lastClosedMonth.consecutiveRecordMonths >= 2 ? ` That is ${lastClosedMonth.consecutiveRecordMonths} record months in a row.` : "";
+    month = `${lastClosedMonth.name} closed at ${counted(lastClosedMonth.hires, "hire", "hires")}${high}${vsPrior}.${streak}`;
+  }
+  const sinceAnchorLine = sinceAnchor ? `Since ${sinceAnchor.anchorName}: ${counted(sinceAnchor.hires, "hire", "hires")} through ${sinceAnchor.throughName}.` : null;
+  const recordWeekLine = recordWeek ? `Record week in the last ${recordWeek.weeksCompared} weeks: ${recordWeek.label} at ${counted(recordWeek.hires, "hire", "hires")}.` : null;
+  const week = `Last week closed at ${counted(lastWeek, "hire", "hires")}. This week is at ${thisWeekToDate} so far.`;
+  const a = pack.activity;
+  const stage = (name, entered, held) => `${name} ${entered ?? 0} entered, ${held == null ? "held not recorded" : `${held} held`}`;
+  const activity = `Last week: ${stage("recruiter screens", a.recruiterScreensEntered, a.recruiterScreens)}; ${stage("HM screens", a.teamScreensEntered, a.teamScreens)}; ${stage("onsites", a.interviewsEntered, a.interviews)}; ${counted(a.applicationsReceived, "application", "applications")} received.`;
+  const o = pack.offers;
+  let offersComparison = "";
+  if (o.maxPriorWeeks != null) {
+    if (o.isHighestInWindow) offersComparison = `, the most in ${o.weeksCompared} weeks`;
+    else if (o.liveNow === o.maxPriorWeeks) offersComparison = `, level with the ${o.weeksCompared}-week high of ${o.maxPriorWeeks}`;
+    else offersComparison = `, below the ${o.weeksCompared}-week high of ${o.maxPriorWeeks}`;
+  }
+  const offers = `Offers out: ${o.liveNow} live now${offersComparison}.`;
+  return { month, sinceAnchor: sinceAnchorLine, recordWeek: recordWeekLine, week, activity, offers };
+}
+function lastCompleteWeek(asOf) {
+  const start = subWeeks(startOfWeek(asOf), 1);
+  return { start, end: endOfWeek(start) };
+}
+
+// src/productivity-dashboard/routes/entityPaths.ts
+var OPEN_REQ_STATUS_PATH = getPathFromTab("open-req-status");
+var HIRING_MANAGERS_PATH = getPathFromTab("hiring-managers");
+var CANDIDATES_PATH = getPathFromTab("candidate");
+var LEADER_VIEW_PATH = getPathFromTab("leader-view");
+function rolePath(reqId) {
+  return `${OPEN_REQ_STATUS_PATH}/${encodeURIComponent(reqId)}`;
+}
+
+// src/shared/weeklyDigest.ts
+var WEEKLY_DIGEST_VERSION = "weekly-digest/3";
+var DIGEST_TOP_ACTIONS = 3;
+var DIGEST_HIRES_WEEKS = 8;
+var STREAK_LINE_FROM = 2;
+var DIGEST_LINK_SOURCE = "weekly_email";
+var COMMAND_CENTER_PATH = "/command-center";
+var PAGE2 = {
+  commandCenter: "group:command-center",
+  overview: "diagnose:overview",
+  offers: "diagnose:offers",
+  openReqStatus: "tab:open-req-status"
+};
+function digestWeekStart(asOf, timezone) {
+  return withTimezone(timezone || "UTC", () => format(lastCompleteWeek(asOf).start, "yyyy-MM-dd"));
+}
+function digestLink(baseUrl, path, weekStart, workspace) {
+  const url = new URL(path, baseUrl);
+  url.searchParams.set("src", DIGEST_LINK_SOURCE);
+  url.searchParams.set("wk", weekStart);
+  if (workspace) url.searchParams.set("workspace", workspace);
+  return url.toString();
+}
+var ALL_TIME = { dateRange: { startDate: /* @__PURE__ */ new Date(0), endDate: /* @__PURE__ */ new Date(864e13) }, useWeighted: false, normalizeByLoad: false };
+function lockedFilters(access) {
+  const lock = access?.lockedFilters;
+  if (!hasLockedFilters(lock)) return ALL_TIME;
+  const next = { ...ALL_TIME };
+  for (const k of LOCKABLE_FILTERS) {
+    const values = lock[k];
+    if (values && values.length > 0) next[k] = [...values];
+  }
+  return next;
+}
+var listKey = (xs) => [...xs ?? []].sort().join("");
+function filtersKey(filters) {
+  return LOCKABLE_FILTERS.map((k) => `${k}=${listKey(filters[k])}`).join("|");
+}
+var ORG_BUILDS = /* @__PURE__ */ new WeakMap();
+function orgBuild(orgRows, asOf, tz, sources) {
+  const key = `${asOf.getTime()}|${tz}|${listKey(sources)}`;
+  let builds = ORG_BUILDS.get(orgRows);
+  if (!builds) {
+    builds = /* @__PURE__ */ new Map();
+    ORG_BUILDS.set(orgRows, builds);
+  }
+  const kept = builds.get(key);
+  if (kept) return kept;
+  const rows = applySourceFilter(orgRows, sources);
+  const { config } = orgRows;
+  const built = {
+    rows,
+    queue: actionQueueFromRows(rows, asOf),
+    openReq: buildOpenReqStatus(rows, rows.config, asOf),
+    reqById: new Map(rows.requisitions.map((r) => [r.req_id, r])),
+    stages: interviewStagesRecorded(orgRows.events, {
+      countScorecardOnly: config.countScorecardOnlyInterviews ?? true,
+      timezone: config.timezone,
+      interviewSteps: config.interviewSteps,
+      bookedKits: orgRows.bookedKits
+    }),
+    updates: /* @__PURE__ */ new Map(),
+    weeksBefore: /* @__PURE__ */ new Map()
+  };
+  builds.set(key, built);
+  return built;
+}
+function weekBefore(build, key, filters, lastWeekStart, asOf) {
+  const kept = build.weeksBefore.get(key);
+  if (kept !== void 0) return kept;
+  const { rows } = build;
+  const start = subWeeks(lastWeekStart, 1);
+  const cutoff = dataWindowCutoff(rows.config.dataWindowDays, asOf);
+  const row = cutoff && start < cutoff ? null : calculateWeeklyTrends(rows.candidates, rows.events, rows.requisitions, {
+    ...filters,
+    dateRange: { startDate: start, endDate: endOfWeek(start) }
+  }, void 0, void 0, {
+    now: asOf,
+    interviewStages: build.stages,
+    countScorecardOnlyInterviews: rows.config.countScorecardOnlyInterviews ?? true,
+    timezone: rows.config.timezone,
+    bookedKits: rows.bookedKits,
+    interviewSteps: rows.config.interviewSteps
+  }).find((t) => t.weekStart.getTime() === start.getTime()) ?? null;
+  build.weeksBefore.set(key, row);
+  return row;
+}
+function hiresText(weeks, last) {
+  const count2 = `${last.toLocaleString("en-US")} ${last === 1 ? "hire" : "hires"} last week`;
+  if (weeks.length < 2) return `${count2}.`;
+  const diff = last - weeks[weeks.length - 2].hires;
+  if (diff === 0) return `${count2}, the same as the week before.`;
+  return `${count2}, ${Math.abs(diff).toLocaleString("en-US")} ${diff > 0 ? "more" : "fewer"} than the week before.`;
+}
+function whatChanged(build, filters, asOf, access, link) {
+  const key = filtersKey(filters);
+  let update = build.updates.get(key);
+  if (!update) {
+    const { rows } = build;
+    update = buildWeeklyHiringUpdate({
+      requisitions: rows.requisitions,
+      candidates: rows.candidates,
+      events: rows.events,
+      users: rows.users,
+      config: rows.config,
+      filters,
+      asOf,
+      interviewStages: build.stages,
+      bookedKits: rows.bookedKits,
+      // No hires ledger on the server: the series start where the loaded
+      // window does, as the Command Center's update does until its ledger reads.
+      hireHistory: null,
+      hiresCompleteFrom: dataWindowCutoff(rows.config.dataWindowDays, asOf)
+    });
+    build.updates.set(key, update);
+  }
+  const weeks = update.hires.weekly.slice(-DIGEST_HIRES_WEEKS).map((w) => ({ label: w.label, hires: w.hires }));
+  const a = update.activity;
+  const before = weekBefore(build, key, filters, update.window.lastWeekStart, asOf);
+  const lines = [
+    { key: "hires", page: "Command Center", pageId: PAGE2.commandCenter, text: hiresText(weeks, update.hires.lastWeek), href: link(COMMAND_CENTER_PATH), chart: { weeks } },
+    { key: "offers", page: "Offers", pageId: PAGE2.offers, text: update.narrative.offers, href: link(getPathFromTab("offers")), chart: { live: update.offers.liveNow, high: update.offers.maxPriorWeeks, weeks: update.offers.weeksCompared } },
+    {
+      key: "activity",
+      page: "Overview",
+      pageId: PAGE2.overview,
+      text: update.narrative.activity,
+      href: link(getPathFromTab("overview")),
+      chart: {
+        stages: [
+          { name: "Recruiter screens", last: a.recruiterScreens, prior: before?.screens ?? null },
+          { name: "HM screens", last: a.teamScreens, prior: before?.submissions ?? null },
+          { name: "Onsites", last: a.interviews, prior: before?.onsites ?? null }
+        ],
+        applied: { last: a.applicationsReceived, prior: before?.applicants ?? null }
+      }
+    }
+  ];
+  return lines.filter((l) => canOpenPage(access, l.pageId)).map(({ pageId: _pageId, ...line }) => line);
+}
+function rolesSection(build, filters, ownIds, link) {
+  const { rows, openReq } = build;
+  const visible = openReq.inventory.filter((row) => matchesOpenReqDimensions(row, filters));
+  const briefOf = (list) => buildPhoneBrief({ rows: list, evidenceFor: openReq.pipelineEvidence, config: rows.config, requisitions: rows.requisitions, users: rows.users, owedScorecards: null });
+  const recruits = (req) => !!req.recruiter_id && ownIds.has(req.recruiter_id);
+  const manages = (req) => !!req.hiring_manager_id && ownIds.has(req.hiring_manager_id);
+  const whole = attentionRolesSection(briefOf(visible));
+  const mine = visible.filter((row) => recruits(row.req) || manages(row.req));
+  const mineBrief = briefOf(mine);
+  const mineSection = attentionRolesSection(mineBrief);
+  const owned = mineSection.open_roles > 0;
+  const inventory = owned ? mine : visible;
+  const section = owned ? mineSection : whole;
+  const flagged = owned ? attentionRoles(mineBrief.roles).map((role) => role.row.req) : [];
+  const seat = flagged.length === 0 ? null : flagged.every(recruits) ? { param: "recruiters", ids: flagged.map((r) => r.recruiter_id) } : flagged.every(manages) ? { param: "hms", ids: flagged.map((r) => r.hiring_manager_id) } : null;
+  const query = seat ? `?${[...new Set(seat.ids)].map((id) => `${seat.param}=${encodeURIComponent(id)}`).join("&")}` : "";
+  const rowById = new Map(inventory.map((row) => [row.req.req_id, row]));
+  return {
+    basis: owned ? "owned" : "scope",
+    count: section.count,
+    open: section.open_roles,
+    more_href: link(`${getPathFromTab("open-req-status")}${query}`),
+    everyone: owned && whole.open_roles > section.open_roles ? { count: whole.count, open: whole.open_roles } : null,
+    items: section.top.map((role) => {
+      const req = build.reqById.get(role.req_id);
+      const row = rowById.get(role.req_id);
+      const lead = row && openReqLeadSignal(row);
+      const aging = lead?.stageAging;
+      return {
+        req_number: req ? ownReqNumber(req) : null,
+        req_title: role.req_title,
+        signal: role.signals[0]?.title ?? null,
+        wait: aging ? { stage: openReqStageLabel(aging.stage), days: Math.round(aging.medianAge), usual_days: Math.round(aging.usualDays) } : null,
+        idle_days: lead?.id === "no-movement" ? row?.movementBusinessDays ?? null : null,
+        href: link(rolePath(role.req_id))
+      };
+    })
+  };
+}
+var isOpen = (action, states) => {
+  const state = states[action.action_id];
+  return state !== "DONE" && state !== "DISMISSED";
+};
+function ownRecordIds(member, users) {
+  const email = member.email?.trim().toLowerCase();
+  if (!email) return /* @__PURE__ */ new Set();
+  return new Set(users.filter((u) => u.email?.trim().toLowerCase() === email).map((u) => u.user_id));
+}
+function digestActions(queue, requisitions, filters, ownIds, states) {
+  const open = actionsInScope(queue, requisitions, filters).filter((a) => isOpen(a, states));
+  const owned = ownIds.size > 0;
+  const first = /* @__PURE__ */ new Map();
+  const more = /* @__PURE__ */ new Map();
+  for (const a of owned ? open.filter((x) => ownIds.has(x.owner_id)) : open) {
+    const key = a.req_id || a.action_id;
+    const top = first.get(key);
+    if (top) more.set(top.action_id, (more.get(top.action_id) ?? 0) + 1);
+    else first.set(key, a);
+  }
+  return { basis: owned ? "owned" : "scope", actions: [...first.values()].slice(0, DIGEST_TOP_ACTIONS), more };
+}
+function digestAction(action, reqById, roleLinks, more, link) {
+  const req = action.req_id ? reqById.get(action.req_id) : void 0;
+  const title = req?.req_title ?? action.req_title ?? null;
+  return {
+    title: action.title,
+    req_number: req ? ownReqNumber(req) : null,
+    req_title: title ? redactReqTitle(title) : null,
+    more,
+    reason: action.evidence.short_reason,
+    // The role page; Command Center for a team action, or when Open Req Status is closed to them.
+    href: link(action.req_id && roleLinks ? rolePath(action.req_id) : COMMAND_CENTER_PATH)
+  };
+}
+function matchKey(actionId) {
+  return paceBaseActionId({ action_id: actionId, action_type: actionId.includes(":") ? "PACE_BEHIND" : "FEEDBACK_DUE" }) ?? actionId;
+}
+function weekCleared(sentIds, queue, states) {
+  const stillOpen = new Set(queue.filter((a) => states[a.action_id] !== "DONE").map((a) => matchKey(a.action_id)));
+  return sentIds.every((id) => states[id] === "DONE" || !stillOpen.has(matchKey(id)));
+}
+function storedWeeks(content) {
+  const weeks = content?.streak?.weeks;
+  return typeof weeks === "number" && Number.isInteger(weeks) && weeks > 0 ? weeks : 0;
+}
+function streakWeeks(weekStart, priorDigests, queue, states, priorStatuses = ["sent"]) {
+  const previous = format(subWeeks(/* @__PURE__ */ new Date(`${weekStart}T12:00:00`), 1), "yyyy-MM-dd");
+  const prior = priorDigests.find((d) => d.week_start === previous && (priorStatuses.includes(d.status) || d.status === "skipped"));
+  if (!prior) return 0;
+  const weeks = storedWeeks(prior.content);
+  if (!prior.sent_action_ids?.length) return weeks;
+  return weekCleared(prior.sent_action_ids, queue, states) ? weeks + 1 : 0;
+}
+function carryStreak(prior, priorStatuses = ["sent"]) {
+  const usable = prior && (priorStatuses.includes(prior.status) || prior.status === "skipped");
+  return {
+    content: { streak: { weeks: usable ? storedWeeks(prior.content) : 0, line: null } },
+    sent_action_ids: usable ? [...prior.sent_action_ids ?? []] : []
+  };
+}
+function streakLine(weeks) {
+  return weeks >= STREAK_LINE_FROM ? `${weeks} weeks in a row you cleared your actions` : null;
+}
+var EMAIL = /[\w.-]+@[\w.-]+\.\w+/g;
+var PHONE = /(?<![\d.])(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]\d{3}[-.\s]\d{4}(?!\d)/g;
+var ID_KEYS = /"(candidate_id|candidate_ids|application_id|ats_candidate_id|candidate_name)"\s*:/g;
+var TOKEN_SPLIT = /[^A-Za-z0-9_:.-]+/;
+function tokensOf(text) {
+  const out = /* @__PURE__ */ new Set();
+  for (const raw of text.split(TOKEN_SPLIT)) {
+    if (!raw) continue;
+    out.add(raw);
+    const trimmed = raw.replace(/[.:]+$/, "");
+    if (trimmed) out.add(trimmed);
+  }
+  return out;
+}
+var normalWords = (text) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim()} `;
+function checkWeeklyDigestForPII(content, rows, names = []) {
+  const violations = [];
+  const json = JSON.stringify(content);
+  const found = (kind, n2) => {
+    if (n2 > 0) violations.push(`${kind} (${n2})`);
+  };
+  found("email address", json.match(EMAIL)?.length ?? 0);
+  found("phone number", json.match(PHONE)?.length ?? 0);
+  found("candidate field", json.match(ID_KEYS)?.length ?? 0);
+  const tokens2 = tokensOf(json);
+  const ids = /* @__PURE__ */ new Set();
+  for (const c of rows.candidates) {
+    if (c.candidate_id && tokens2.has(c.candidate_id)) ids.add(c.candidate_id);
+    if (c.ats_candidate_id && tokens2.has(c.ats_candidate_id)) ids.add(c.ats_candidate_id);
+  }
+  found("candidate or application id", ids.size);
+  const texts = [
+    ...content.what_changed.map((l) => l.text),
+    ...(content.roles?.items ?? []).flatMap((r) => [r.req_title, r.signal ?? ""]),
+    ...(content.actions?.items ?? []).flatMap((a) => [a.title, a.req_title ?? "", a.reason])
+  ];
+  found("person name in a title or line", texts.filter((t) => containsLikelyPersonName(t)).length);
+  const words2 = normalWords(texts.join(" \0 "));
+  found("listed name", names.map((n2) => normalWords(n2)).filter((n2) => n2.trim().split(" ").length >= 2 && words2.includes(n2)).length);
+  return violations;
+}
+function weeklyDigestFor(member, orgRows, access, states, priorDigests, asOf, options) {
+  const tz = orgTimezone(orgRows.config);
+  return withTimezone(tz, () => {
+    const week = lastCompleteWeek(asOf);
+    const weekStart = format(week.start, "yyyy-MM-dd");
+    const link = (path) => digestLink(options.baseUrl, path, weekStart, options.workspace);
+    const filters = lockedFilters(access);
+    const build = orgBuild(orgRows, asOf, tz, filters.sources);
+    const ccOpen = canOpenPage(access, PAGE2.commandCenter);
+    const rolesOpen = canOpenPage(access, PAGE2.openReqStatus);
+    const ownIds = ownRecordIds(member, build.rows.users);
+    const picked = ccOpen ? digestActions(build.queue, build.rows.requisitions, filters, ownIds, states) : null;
+    const weeks = streakWeeks(weekStart, priorDigests, build.queue, states, options.priorStatuses);
+    const content = {
+      version: WEEKLY_DIGEST_VERSION,
+      week: { start: weekStart, end: format(week.end, "yyyy-MM-dd"), label: `${format(week.start, "MMM d")} \u2013 ${format(week.end, "MMM d")}` },
+      timezone: tz,
+      what_changed: whatChanged(build, filters, asOf, access, link),
+      roles: rolesOpen ? rolesSection(build, filters, ownIds, link) : null,
+      actions: picked ? { basis: picked.basis, items: picked.actions.map((a) => digestAction(a, build.reqById, rolesOpen, picked.more.get(a.action_id) ?? 0, link)) } : null,
+      streak: { weeks, line: picked ? streakLine(weeks) : null }
+    };
+    return {
+      week_start: weekStart,
+      content,
+      sent_action_ids: picked ? picked.actions.map((a) => a.action_id) : [],
+      violations: checkWeeklyDigestForPII(content, orgRows, options.names)
+    };
+  });
+}
+
+// src/productivity-dashboard/services/asOfRows.ts
+var NOT_A_MOVE = /* @__PURE__ */ new Set(["INTERVIEW_SCHEDULED" /* INTERVIEW_SCHEDULED */, "FEEDBACK_SUBMITTED" /* FEEDBACK_SUBMITTED */]);
+var TERMINAL_STAGE = /* @__PURE__ */ new Set(["REJECTED", "WITHDREW", "WITHDRAWN", "HIRED"]);
+var TERMINAL_EVENT = /* @__PURE__ */ new Set(["REJECTION_SENT" /* REJECTION_SENT */, "CANDIDATE_WITHDREW" /* CANDIDATE_WITHDREW */, "OFFER_DECLINED" /* OFFER_DECLINED */, "OFFER_ACCEPTED" /* OFFER_ACCEPTED */]);
+var OUTCOME_DATES = ["offer_accepted_at", "offer_declined_at", "rejected_at", "withdrawn_at", "transferred_at", "hired_at", "offer_extended_at", "planned_start_at"];
+var acceptedAt = (c) => c.offer_accepted_at ?? c.hired_at ?? null;
+function makeRowsAsOf(rows) {
+  const { requisitions, candidates, events, users } = rows;
+  const byApplication = /* @__PURE__ */ new Map();
+  for (const c of candidates) {
+    const m = String(c.candidate_id).match(/(\d+)$/);
+    if (m) byApplication.set(m[1], c);
+  }
+  const requisitionAsOf = (r, t) => {
+    const raw = r.raw_data;
+    const openings = Array.isArray(raw?.openings) ? raw.openings.filter((o) => !o.opened_at || new Date(String(o.opened_at)).getTime() <= t).map((o) => {
+      if (o.closed_at && new Date(String(o.closed_at)).getTime() <= t) return o;
+      const filledBy = o.application_id != null ? byApplication.get(String(o.application_id)) : void 0;
+      const accepted = filledBy ? acceptedAt(filledBy) : null;
+      return { ...o, status: "open", closed_at: null, close_reason: null, application_id: accepted && accepted.getTime() <= t ? o.application_id : null };
+    }) : raw?.openings;
+    const open = !!r.opened_at && r.opened_at.getTime() <= t && (!r.closed_at || r.closed_at.getTime() > t);
+    const wasOpenish = r.status === "Open" /* Open */ || r.status === "OnHold" /* OnHold */;
+    return {
+      ...r,
+      status: open ? "Open" /* Open */ : wasOpenish ? "Closed" /* Closed */ : r.status,
+      closed_at: open ? null : r.closed_at,
+      raw_data: raw ? { ...raw, openings } : r.raw_data
+    };
+  };
+  return function rowsAsOf(day, { strict = false } = {}) {
+    const t = day.getTime();
+    const later = (d) => !!d && d.getTime() > t;
+    const before = /* @__PURE__ */ new Map();
+    const after = /* @__PURE__ */ new Map();
+    const kept = [];
+    for (const e of events) {
+      if (!e.event_at) continue;
+      const key = `${e.candidate_id}|${e.req_id}`;
+      const bucket = e.event_at.getTime() > t ? after : before;
+      const list = bucket.get(key);
+      if (list) list.push(e);
+      else bucket.set(key, [e]);
+      if (e.event_at.getTime() <= t) kept.push(e);
+    }
+    const moves = (e) => !!e.to_stage && e.to_stage !== e.from_stage && !NOT_A_MOVE.has(e.event_type) && !TERMINAL_STAGE.has(String(e.to_stage).toUpperCase());
+    const out = [];
+    for (const c of candidates) {
+      const key = `${c.candidate_id}|${c.req_id}`;
+      if (c.applied_at ? c.applied_at.getTime() > t : !before.has(key)) continue;
+      const evAfter = after.get(key) ?? [];
+      const movedAfter = evAfter.some(moves);
+      const accepted = acceptedAt(c);
+      const undated = !accepted && !c.rejected_at && !c.withdrawn_at && !c.transferred_at;
+      const endedAfter = later(accepted) || later(c.rejected_at) || later(c.withdrawn_at) || later(c.offer_declined_at) || later(c.transferred_at) || undated && evAfter.some((e) => TERMINAL_EVENT.has(e.event_type)) && !(before.get(key) ?? []).some((e) => TERMINAL_EVENT.has(e.event_type)) || c.disposition === "Transferred" /* Transferred */ && !c.transferred_at && evAfter.length > 0;
+      let row = c;
+      if (endedAfter || movedAfter) {
+        let stage = c.current_stage;
+        if (movedAfter) {
+          const last = (before.get(key) ?? []).filter(moves).sort((a, b) => a.event_at.getTime() - b.event_at.getTime()).pop();
+          stage = last?.to_stage ?? "APPLIED";
+        }
+        row = { ...c, current_stage: stage, disposition: endedAfter ? "Active" /* Active */ : c.disposition };
+      }
+      if (strict) {
+        const blanked = {};
+        for (const field of OUTCOME_DATES) if (later(row[field])) blanked[field] = null;
+        if (later(row.hired_at)) blanked.is_hire = false;
+        if (row.stage_timestamps) {
+          const stamps = Object.entries(row.stage_timestamps).map(([k, v]) => [k, later(v) ? null : v]);
+          blanked.stage_timestamps = Object.fromEntries(stamps);
+        }
+        if (Object.keys(blanked).length) row = { ...row, ...blanked };
+      }
+      out.push(row);
+    }
+    const reqs = requisitions.filter((r) => r.opened_at && r.opened_at.getTime() <= t).map((r) => requisitionAsOf(r, t));
+    return { requisitions: reqs, candidates: out, events: kept, users };
+  };
+}
+
+// src/productivity-dashboard/services/hiringRunwayService.ts
+var POST_SCREEN_STAGES = [
+  "SCREEN" /* SCREEN */,
+  "HM_SCREEN" /* HM_SCREEN */,
+  "ONSITE" /* ONSITE */,
+  "FINAL" /* FINAL */,
+  "OFFER" /* OFFER */
+];
+var TODAY_STAGES = ["APPLIED" /* APPLIED */, ...POST_SCREEN_STAGES];
+var STAGE_RANK3 = {
+  ["SCREEN" /* SCREEN */]: 0,
+  ["HM_SCREEN" /* HM_SCREEN */]: 1,
+  ["ONSITE" /* ONSITE */]: 2,
+  ["FINAL" /* FINAL */]: 3,
+  ["OFFER" /* OFFER */]: 4,
+  ["HIRED" /* HIRED */]: 5
+};
+
+// src/productivity-dashboard/services/runwayTrackRecord.ts
+var WEEK = 7 * 864e5;
+var TRACK_RECORD_BUDGET_MS = 3e3;
+
+// src/productivity-dashboard/services/openReqOddsTrackRecord.ts
+var ODDS_BANDS = ["red", "amber", "green"];
+function replayDay(rows, config, day) {
+  const build = buildOpenReqStatus(rows, config, day);
+  const out = { records: [], unknownOpenings: [], notModeled: [], emptyPipeline: 0, notAssessed: 0, peopleMismatch: 0 };
+  for (const row of build.inventory) {
+    const reqId = row.req.req_id;
+    const paused = row.condition === "Paused";
+    if (pipelineNotAssessed(row.remaining, paused)) {
+      out.notAssessed++;
+      continue;
+    }
+    if (row.remaining === null) {
+      out.unknownOpenings.push(reqId);
+      continue;
+    }
+    const evidence = build.pipelineEvidence(row);
+    const projection = evidence.projection;
+    const health = openReqPipelineHealth(projection, row.remaining, paused);
+    if (!projection || health.tone === "neutral" || projection.fillProbability === null || projection.expectedAcceptances === null) {
+      out.notModeled.push(reqId);
+      continue;
+    }
+    if (projection.active === 0) {
+      out.emptyPipeline++;
+      continue;
+    }
+    const people = evidence.stages.flatMap((stage) => stage.current.map((journey) => journey.candidate.candidate_id));
+    if (new Set(people).size !== projection.active) {
+      out.peopleMismatch++;
+      continue;
+    }
+    out.records.push({ reqId, asOf: day, box: "role", odds: projection.fillProbability, expected: projection.expectedAcceptances, needed: row.remaining, tone: health.tone, people });
+    for (const stage of evidence.stages) {
+      const volume = stage.volume;
+      if (!volume || stage.current.length === 0 || volume.health.tone === "neutral" || volume.needed === null) continue;
+      const { fillProbability, expectedAcceptances } = volume.projection;
+      if (fillProbability === null || expectedAcceptances === null) continue;
+      out.records.push({ reqId, asOf: day, box: stage.key, odds: fillProbability, expected: expectedAcceptances, needed: volume.needed, tone: volume.health.tone, people: stage.current.map((journey) => journey.candidate.candidate_id) });
+    }
+  }
+  return out;
+}
+function requisitionsForDay(asOf, today, day, now) {
+  const past = day.getTime() < now.getTime();
+  return asOf.map((req) => {
+    const todayReq = today.get(req.req_id);
+    if (todayReq?.status === "OnHold" /* OnHold */ && req.status === "Open" /* Open */) req = { ...req, status: "OnHold" /* OnHold */ };
+    const raw = req.raw_data;
+    if (!past || !raw) return req;
+    if (typeof raw.open_openings === "number") {
+      const { open_openings: _today, ...rest } = raw;
+      return { ...req, raw_data: rest };
+    }
+    if (!Array.isArray(raw.openings)) return req;
+    const todayOpenings = todayReq?.raw_data?.openings;
+    if (Array.isArray(todayOpenings) && req.openings_count === todayOpenings.length && req.openings_count !== raw.openings.length) return { ...req, openings_count: raw.openings.length };
+    return req;
+  });
+}
+var UNDONE2 = /* @__PURE__ */ new Set(["Withdrawn" /* Withdrawn */, "Rejected" /* Rejected */, "Transferred" /* Transferred */]);
+var validTime = (date) => date && Number.isFinite(date.getTime()) ? date.getTime() : null;
+function acceptedAfter(candidate, day) {
+  if (UNDONE2.has(candidate.disposition)) return false;
+  const t = day.getTime();
+  const offerAccepted = validTime(candidate.offer_accepted_at);
+  if (offerAccepted !== null) return offerAccepted > t;
+  if (!isEffectiveHire(candidate)) return false;
+  const hired = validTime(candidate.hired_at);
+  return hired === null || hired > t;
+}
+function makeOddsOutcome(today) {
+  const reqs = new Map(today.requisitions.map((req) => [req.req_id, req]));
+  const applications = /* @__PURE__ */ new Map();
+  for (const candidate of today.candidates) applications.set(`${candidate.req_id}|${candidate.candidate_id}`, candidate);
+  return (record) => {
+    let accepted = 0;
+    let resolved = 0;
+    for (const id of record.people) {
+      const candidate = applications.get(`${record.reqId}|${id}`);
+      if (!candidate) continue;
+      const fill = acceptedAfter(candidate, record.asOf);
+      if (fill) accepted++;
+      if (fill || candidate.disposition !== "Active" /* Active */) resolved++;
+    }
+    const req = reqs.get(record.reqId);
+    const closed = !!req && req.status !== "Open" /* Open */ && req.status !== "OnHold" /* OnHold */;
+    const settled = closed || resolved === record.people.length;
+    if (accepted >= record.needed) return { result: "filled", accepted, settled };
+    if (settled) return { result: "not_filled", accepted, settled };
+    return { result: "unresolved", accepted, settled };
+  };
+}
+function brierScore(pairs) {
+  if (!pairs.length) return null;
+  return pairs.reduce((sum, pair) => sum + (pair.odds - pair.outcome) ** 2, 0) / pairs.length;
+}
+function areaUnderCurve(pairs) {
+  const sorted = [...pairs].sort((a, b) => a.odds - b.odds);
+  const positives = sorted.filter((pair) => pair.outcome === 1).length;
+  const negatives = sorted.length - positives;
+  if (!positives || !negatives) return null;
+  let rankSum = 0;
+  for (let start = 0; start < sorted.length; ) {
+    let end = start;
+    while (end + 1 < sorted.length && sorted[end + 1].odds === sorted[start].odds) end++;
+    const averageRank = (start + end) / 2 + 1;
+    for (let i = start; i <= end; i++) if (sorted[i].outcome === 1) rankSum += averageRank;
+    start = end + 1;
+  }
+  return (rankSum - positives * (positives + 1) / 2) / (positives * negatives);
+}
+var TONE_BAND = { danger: "red", warning: "amber", success: "green", neutral: null };
+function oddsBand(odds) {
+  const band = TONE_BAND[openReqPipelineHealth({ active: 1, modeled: 1, feedbackModeled: 0, expectedAcceptances: 1, fillProbability: odds, arrivals: [] }, 1).tone];
+  if (!band) throw new Error(`oddsBand: odds out of range (${odds})`);
+  return band;
+}
+var meanOf = (values) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+function reliabilityTable(pairs) {
+  return ODDS_BANDS.map((band) => {
+    const mine = pairs.filter((pair) => oddsBand(pair.odds) === band);
+    const filled = mine.filter((pair) => pair.outcome === 1).length;
+    return { band, n: mine.length, said: meanOf(mine.map((pair) => pair.odds)), happened: mine.length ? filled / mine.length : null, filled };
+  });
+}
+function scoreOddsPairs(pairs) {
+  const filled = pairs.filter((pair) => pair.outcome === 1).length;
+  const base = pairs.length ? filled / pairs.length : null;
+  const settled = pairs.filter((pair) => pair.settled);
+  const tones = ["danger", "warning", "success"].map((tone) => {
+    const mine = pairs.filter((pair) => pair.tone === tone);
+    return { tone, n: mine.length, said: meanOf(mine.map((pair) => pair.odds)), happened: mine.length ? mine.filter((pair) => pair.outcome === 1).length / mine.length : null };
+  });
+  return {
+    n: pairs.length,
+    filled,
+    base,
+    brier: brierScore(pairs),
+    brierBase: base === null ? null : brierScore(pairs.map((pair) => ({ odds: base, outcome: pair.outcome }))),
+    auc: areaUnderCurve(pairs),
+    bands: reliabilityTable(pairs),
+    tones,
+    acceptances: { n: settled.length, expected: settled.reduce((sum, pair) => sum + pair.expected, 0), actual: settled.reduce((sum, pair) => sum + pair.accepted, 0) }
+  };
+}
+function boxRecord(records, outcomeOf) {
+  const scored = records.map((record) => ({ record, outcome: outcomeOf(record) }));
+  const toPair = ({ record, outcome }) => ({ ...record, outcome: outcome.result === "filled" ? 1 : 0, accepted: outcome.accepted, settled: outcome.settled });
+  const everyDay = scored.filter((item) => item.outcome.result !== "unresolved").map(toPair);
+  const earliest = /* @__PURE__ */ new Map();
+  for (const item of scored) {
+    const key = `${item.record.reqId}|${item.record.box}`;
+    const seen = earliest.get(key);
+    if (!seen || item.record.asOf < seen.record.asOf) earliest.set(key, item);
+  }
+  const first = [...earliest.values()];
+  const pairs = first.filter((item) => item.outcome.result !== "unresolved").map(toPair);
+  return {
+    pairs,
+    everyDay,
+    score: scoreOddsPairs(pairs),
+    aucEveryDay: areaUnderCurve(everyDay),
+    unresolved: first.length - pairs.length,
+    unresolvedDays: scored.length - everyDay.length,
+    recordedDays: scored.length
+  };
+}
+function replayDays(config, now, everyWeeks, maxDays) {
+  const latest = startOfWeek(subWeeks(now, everyWeeks));
+  const windowStart = dataWindowStart(config.dataWindowDays, now);
+  const days = [];
+  for (let i = 0; i < maxDays; i++) {
+    const day = subWeeks(latest, i * everyWeeks);
+    if (windowStart && day.getTime() < windowStart.getTime()) break;
+    days.push(day);
+  }
+  return days.reverse();
+}
+function openReqOddsTrackRecord(rows, config, now, options = {}) {
+  const { everyWeeks = 3, maxDays = 9, budgetMs = TRACK_RECORD_BUDGET_MS, clock = () => Date.now() } = options;
+  const started = clock();
+  const days = (options.days ?? replayDays(config, now, everyWeeks, maxDays)).filter((day) => day.getTime() <= now.getTime()).sort((a, b) => a.getTime() - b.getTime());
+  const rowsAsOf = makeRowsAsOf(rows);
+  const todayReqs = new Map(rows.requisitions.map((req) => [req.req_id, req]));
+  const records = [];
+  const replayed = [];
+  const msPerDay = [];
+  let skipped = 0;
+  const unknownOpenings = /* @__PURE__ */ new Set();
+  const notModeled = /* @__PURE__ */ new Set();
+  const counts = { unknownOpenings: 0, notModeled: 0, emptyPipeline: 0, notAssessed: 0, peopleMismatch: 0 };
+  for (const day of days) {
+    if (clock() - started > budgetMs) {
+      skipped++;
+      continue;
+    }
+    const dayStarted = clock();
+    const dayRows = rowsAsOf(day, { strict: true });
+    const replay = replayDay({ ...dayRows, requisitions: requisitionsForDay(dayRows.requisitions, todayReqs, day, now) }, config, day);
+    records.push(...replay.records);
+    replay.unknownOpenings.forEach((id) => unknownOpenings.add(id));
+    replay.notModeled.forEach((id) => notModeled.add(id));
+    counts.unknownOpenings += replay.unknownOpenings.length;
+    counts.notModeled += replay.notModeled.length;
+    counts.emptyPipeline += replay.emptyPipeline;
+    counts.notAssessed += replay.notAssessed;
+    counts.peopleMismatch += replay.peopleMismatch;
+    replayed.push(day);
+    msPerDay.push(clock() - dayStarted);
+  }
+  const outcomeOf = makeOddsOutcome(rows);
+  const recorded = new Set(records.filter((record) => record.box === "role").map((record) => record.reqId));
+  const neverRecorded = (ids) => [...ids].filter((id) => !recorded.has(id)).length;
+  return {
+    records,
+    role: boxRecord(records.filter((record) => record.box === "role"), outcomeOf),
+    stage: boxRecord(records.filter((record) => record.box !== "role"), outcomeOf),
+    excluded: {
+      unknownOpenings: { roleDays: counts.unknownOpenings, roles: neverRecorded(unknownOpenings) },
+      notModeled: { roleDays: counts.notModeled, roles: neverRecorded(notModeled) },
+      emptyPipeline: { roleDays: counts.emptyPipeline },
+      notAssessed: { roleDays: counts.notAssessed },
+      peopleMismatch: { roleDays: counts.peopleMismatch }
+    },
+    days: { asOf: replayed, skipped, msPerDay }
+  };
+}
+
+// src/productivity-dashboard/types/oddsTrackRecord.ts
+var ODDS_TRACK_VERSION = 1;
+
+// src/shared/forecastTrackJob.ts
+var dayKey2 = (date) => format(date, "yyyy-MM-dd");
+var TRACK_EVERY_WEEKS = 4;
+var TRACK_MAX_DAYS = 12;
+function stored(box) {
+  return {
+    unresolved: box.unresolved,
+    past: box.pairs.map((pair) => ({
+      req_id: pair.reqId,
+      stage: pair.box === "role" ? null : pair.box,
+      day: dayKey2(pair.asOf),
+      odds: Math.round(pair.odds * 1e3) / 1e3,
+      tone: pair.tone,
+      filled: pair.outcome === 1
+    }))
+  };
+}
+function buildStoredOddsTrackRecord(rows, config, now, budgetMs) {
+  const record = openReqOddsTrackRecord(rows, config, now, { everyWeeks: TRACK_EVERY_WEEKS, maxDays: TRACK_MAX_DAYS, budgetMs });
+  return {
+    version: ODDS_TRACK_VERSION,
+    as_of: dayKey2(now),
+    days: record.days.asOf.map(dayKey2),
+    skipped_days: record.days.skipped,
+    minimum: PROJECTION_COHORT_MINIMUM,
+    role: stored(record.role),
+    stage: stored(record.stage)
+  };
+}
+
 // src/shared/mcpQueriesPhase2.ts
 function filtersOf(scope) {
   return { ...scope.filters, useWeighted: false, normalizeByLoad: false };
@@ -16382,10 +19393,10 @@ function scopedCohort(rows, scope) {
   });
   return { scoped, filter, requisitions, reqById, candidates };
 }
-var STAGE_LABEL2 = new Map(PIPELINE_STAGES.map((stage) => [stage.key, stage.label]));
+var STAGE_LABEL3 = new Map(PIPELINE_STAGES.map((stage) => [stage.key, stage.label]));
 function stageLabel(stage) {
   if (!stage) return "Unmapped";
-  return STAGE_LABEL2.get(stage) ?? stage;
+  return STAGE_LABEL3.get(stage) ?? stage;
 }
 function offersTable(rows, scope, options) {
   const wanted = options.status ?? "all";
@@ -16906,28 +19917,28 @@ async function writeSnapshot(client, organizationId, serialized) {
 }
 
 // src/shared/payRows.ts
-var num = (v) => {
+var num2 = (v) => {
   if (v === null || v === void 0 || v === "") return null;
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : null;
+  const n2 = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n2) ? n2 : null;
 };
 var str = (v) => typeof v === "string" && v.trim() ? v : null;
 var bool = (v) => typeof v === "boolean" ? v : null;
 function splitPay(raw) {
   const lines = [];
   for (const r of raw.requisitions) {
-    const band = { min: num(r.comp_band_min), mid: num(r.comp_band_mid), max: num(r.comp_band_max), currency: str(r.comp_currency) };
+    const band = { min: num2(r.comp_band_min), mid: num2(r.comp_band_mid), max: num2(r.comp_band_max), currency: str(r.comp_currency) };
     for (const column of REQUISITION_PAY_COLUMNS) delete r[column];
     if (band.min !== null || band.mid !== null || band.max !== null || band.currency !== null) lines.push({ kind: "band", req_id: String(r.req_id), ...band });
   }
   for (const c of raw.candidates) {
     const pay = {
-      base_salary: num(c.offer_base_salary),
+      base_salary: num2(c.offer_base_salary),
       currency: str(c.offer_currency),
       sign_on_bonus: bool(c.offer_sign_on_bonus),
-      sign_on_bonus_amount: num(c.offer_sign_on_bonus_amount),
+      sign_on_bonus_amount: num2(c.offer_sign_on_bonus_amount),
       sign_on_bonus_currency: str(c.offer_sign_on_bonus_currency),
-      equity_amount: num(c.offer_equity_amount),
+      equity_amount: num2(c.offer_equity_amount),
       equity_type: str(c.offer_equity_type)
     };
     for (const column of CANDIDATE_PAY_COLUMNS) delete c[column];
@@ -17042,10 +20053,10 @@ function buildLeaderShareInsert(rows, scope, options) {
   const hiringManagerIds = [...new Set(scope.hiringManagerIds)];
   const shareScope = { rootId: null, depth: "all", hiringManagerIds, filters: shareFilters(scope.filters) };
   if (!liveShareAllowed(shareScope)) {
-    return { ok: false, error: "A leader link needs at least one hiring manager in scope (hiring_managers, with include_reports for a reporting line)." };
+    return { ok: false, error: "A leader link needs at least one hiring manager in scope (hiring_managers, with include_reports for a reporting line).", code: "hiring_manager_required", param: "hiring_managers" };
   }
   const days = options.expiryDays ?? DEFAULT_SHARE_EXPIRY_DAYS;
-  if (![7, 30, 90].includes(days)) return { ok: false, error: "expiry_days must be 7, 30 or 90." };
+  if (![7, 30, 90].includes(days)) return { ok: false, error: "expiry_days must be 7, 30 or 90.", code: "leader_link_failed", param: "expiry_days" };
   const scoped = scopeRows(rows, scope);
   const filters = { ...scope.filters, hiringManagerIds, useWeighted: false, normalizeByLoad: false };
   let pack;
@@ -17063,14 +20074,14 @@ function buildLeaderShareInsert(rows, scope, options) {
       asOf: options.now
     });
   } catch (error) {
-    return { ok: false, error: `Could not build the leader view: ${error.message}` };
+    return { ok: false, error: `Could not build the leader view: ${error.message}`, code: "leader_link_failed" };
   }
   const people = Object.fromEntries(scoped.users.filter((u) => typeof u.name === "string" && u.name).map((u) => [u.user_id, u.name]));
   let payload;
   try {
     payload = buildLeaderViewSharePayload({ pack, orgName: options.orgName, namesMasked: options.namesMasked, mode: "live", scope: shareScope, people });
   } catch (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: error.message, code: "leader_link_failed" };
   }
   const token = generateShareToken(void 0, options.random);
   const expiresAt = new Date(options.now.getTime() + days * DAY_MS5);
@@ -17130,15 +20141,16 @@ function viewsFrom(preferences, orgId) {
 function viewsPatch(existing, orgId, name, filters, now) {
   const blob = viewsBlob(existing);
   const org = { ...blob[orgId] ?? {} };
+  for (const key of Object.keys(org)) if (key.toLowerCase() === name.toLowerCase()) delete org[key];
   org[name] = { name, filters: cleanScopeInput(filters), saved_at: now.toISOString() };
   return { mcp_views: { ...blob, [orgId]: org } };
 }
 function viewDeletePatch(existing, orgId, name) {
   const blob = viewsBlob(existing);
   const org = { ...blob[orgId] ?? {} };
-  const removed = name in org;
-  delete org[name];
-  return { patch: { mcp_views: { ...blob, [orgId]: org } }, removed };
+  const stored2 = Object.prototype.hasOwnProperty.call(org, name) ? name : Object.keys(org).find((key) => key.toLowerCase() === name.toLowerCase());
+  if (stored2 !== void 0) delete org[stored2];
+  return { patch: { mcp_views: { ...blob, [orgId]: org } }, removed: stored2 !== void 0, name: stored2 ?? name };
 }
 function mergeViewIntoInput(viewFilters, explicit) {
   const out = { ...cleanScopeInput(viewFilters) };
@@ -17263,8 +20275,8 @@ var MONTH_LOOKUP = {
 };
 var MONTH_WORD2 = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 var NUMBER_WORDS2 = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, a: 1, an: 1 };
-function pad2(n) {
-  return String(n).padStart(2, "0");
+function pad2(n2) {
+  return String(n2).padStart(2, "0");
 }
 function ymd(y, m0, d) {
   if (m0 < 0 || m0 > 11 || d < 1) return null;
@@ -17345,12 +20357,12 @@ function parseTimePhrase(question, now, timezone) {
   }
   m = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a|an)\s+(week|weeks|day|days)\s+ago\b/.exec(lower);
   if (m) {
-    const n = /^\d/.test(m[1]) ? Number(m[1]) : NUMBER_WORDS2[m[1]];
+    const n2 = /^\d/.test(m[1]) ? Number(m[1]) : NUMBER_WORDS2[m[1]];
     if (m[2].startsWith("week")) {
-      const monday = shiftDays(thisMonday, -7 * n);
+      const monday = shiftDays(thisMonday, -7 * n2);
       return { start: monday, end: shiftDays(monday, 6), phrase: m[0], pattern: /./ };
     }
-    const day = shiftDays(today, -n);
+    const day = shiftDays(today, -n2);
     return { start: day, end: day, phrase: m[0], pattern: /./ };
   }
   let r = found(/\bthe week before last\b/, shiftDays(thisMonday, -14), shiftDays(thisMonday, -8));
@@ -17361,13 +20373,13 @@ function parseTimePhrase(question, now, timezone) {
   if (r) return r;
   m = /\b(?:last|past|previous|trailing)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(week|weeks|day|days|month|months)\b/.exec(lower);
   if (m) {
-    const n = /^\d/.test(m[1]) ? Number(m[1]) : NUMBER_WORDS2[m[1]];
+    const n2 = /^\d/.test(m[1]) ? Number(m[1]) : NUMBER_WORDS2[m[1]];
     const unit = m[2];
     if (unit.startsWith("week")) {
-      return { start: shiftDays(thisMonday, -7 * (n - 1)), end: today, phrase: m[0], pattern: /./ };
+      return { start: shiftDays(thisMonday, -7 * (n2 - 1)), end: today, phrase: m[0], pattern: /./ };
     }
-    if (unit.startsWith("day")) return { start: shiftDays(today, -n), end: today, phrase: m[0], pattern: /./ };
-    const startMonth = month - 1 - n;
+    if (unit.startsWith("day")) return { start: shiftDays(today, -n2), end: today, phrase: m[0], pattern: /./ };
+    const startMonth = month - 1 - n2;
     const startDate = new Date(Date.UTC(year, startMonth, 1, 12));
     return { start: `${startDate.getUTCFullYear()}-${pad2(startDate.getUTCMonth() + 1)}-01`, end: today, phrase: m[0], pattern: /./ };
   }
@@ -17518,7 +20530,7 @@ function parseAskScope(question, ctx) {
 
 // src/shared/assistantPackJob.ts
 var PACK_SCOPES = ["last_90d", "last_365d"];
-var BUILDER_VERSION = "assistant-pack/1";
+var BUILDER_VERSION = "assistant-pack/2";
 function mondayOf2(date) {
   return startOfWeek(date);
 }
@@ -17529,7 +20541,7 @@ function scopeDateRange(scope, now) {
 function buildAssistantPack(input) {
   const prepared = prepareOrgRows(input.raw, input.storedConfig);
   const dateRange = scopeDateRange(input.scope, input.now);
-  const { pack, violations } = filteredPack(prepared, {
+  const { pack } = filteredPack(prepared, {
     filters: { dateRange, useWeighted: false, normalizeByLoad: false },
     reqIds: null,
     hiringManagerIds: [],
@@ -17537,7 +20549,8 @@ function buildAssistantPack(input) {
     showPeopleNames: false,
     timezone: "UTC"
   }, { orgId: input.orgId, orgName: input.orgName, now: input.now, dateRangePreset: input.scope === "last_365d" ? "365" : "90" });
-  return { pack, violations, bytes: JSON.stringify(pack).length };
+  const withAttention = { ...pack, attention_roles: attentionRolesFromRows(prepared, input.now) };
+  return { pack: withAttention, violations: checkFactPackForPII(withAttention), bytes: JSON.stringify(withAttention).length };
 }
 function isOutreachQuestion(question) {
   return matchIntent(question, ALL_HANDLERS)?.intent_id === "outreach_summary";
@@ -17569,6 +20582,11 @@ export {
   SHARE_EXPIRY_DAYS,
   SNAPSHOT_TABLES,
   TIME_PHRASE_RULES,
+  WEEKLY_DIGEST_VERSION,
+  actionQueueFromInputs,
+  actionQueueFromRows,
+  actionQueueInputs,
+  actionsInScope,
   anonLabelsFrom,
   answerFromPack,
   blueprintFromQuestion,
@@ -17578,6 +20596,9 @@ export {
   buildAssistantPack,
   buildLeaderShareInsert,
   buildLeaderViewSharePayload,
+  buildStoredOddsTrackRecord,
+  carryStreak,
+  checkWeeklyDigestForPII,
   cleanScopeInput,
   closestMatches,
   conversion,
@@ -17585,11 +20606,13 @@ export {
   deepLinkHref,
   defaultDateRange,
   deserializeSnapshot,
+  digestWeekStart,
   dispositionDefinitions,
   dispositions,
   filteredPack,
   funnelDefinitions,
   funnelWeekly,
+  funnelWindow,
   generateShareToken,
   isBlueprintQuestion,
   isOutreachQuestion,
@@ -17602,6 +20625,7 @@ export {
   mondayOf2 as mondayOf,
   offerDefinitions,
   offersTable,
+  orgTimezone,
   outreachPackFromRows,
   parseAskScope,
   payLookup,
@@ -17617,10 +20641,13 @@ export {
   sourceDefinitions,
   sourcePerformance,
   splitPay,
+  streakWeeks,
   validateViewName,
   viewDeletePatch,
   viewsFrom,
   viewsPatch,
+  weekCleared,
+  weeklyDigestFor,
   withMemberAccess,
   withTimezone,
   writeSnapshot,

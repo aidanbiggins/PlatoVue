@@ -534,7 +534,7 @@ describe('Ask PlatoVue on a phone', () => {
     expect(starters.map((button) => button.textContent)).toEqual([
       "What needs attention this week?",
       'What actions should I take today?',
-      'What is driving time to offer?',
+      'What is our median time to fill?',
       'Which reqs are stalled?',
       'How is my pipeline velocity?',
       'How is recruiter capacity looking?',

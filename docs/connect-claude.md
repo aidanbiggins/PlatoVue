@@ -9,7 +9,12 @@ PlatoVue has an MCP server. Once you connect it, Claude can answer questions wit
 - Never candidate names or records.
 - Every request is logged for your organization admins. The log holds who asked, which tool and when. It never holds the question or the answer.
 
-Claude can only read. It cannot change anything in PlatoVue.
+Claude mostly reads. Three tools write, and only these things:
+
+- `save_view` and `delete_view` save and remove your own named sets of filters. They are stored on your account, change nothing anyone else sees, and change no data.
+- `create_leader_link` makes a login-free Leader View link for a scope. Anyone with the link can open it until it expires (7, 30 or 90 days). It never shows candidate names or ids.
+
+Nothing else in PlatoVue or Greenhouse can be changed through Claude.
 
 ## The server address
 
@@ -36,7 +41,7 @@ Then type `/mcp` in Claude Code, choose `platovue`, and sign in. Port 3118 is th
 
 ## Filters
 
-Every tool takes the same filters, so Claude can answer for one manager's team, one recruiter or one department instead of the whole company.
+Fourteen tools take the same filters, so Claude can answer for one manager's team, one recruiter or one department instead of the whole company: `get_overview`, `get_pipeline`, `get_people`, `get_actions`, `get_outreach`, `ask`, `get_funnel_weekly`, `get_reqs`, `get_offers`, `get_dispositions`, `get_source_performance`, `get_conversion`, `save_view` and `create_leader_link`.
 
 | Parameter | What it does |
 |---|---|
@@ -45,12 +50,13 @@ Every tool takes the same filters, so Claude can answer for one manager's team, 
 | `recruiters` | Names, emails or ids of recruiters. |
 | `departments` | Greenhouse department or cost center. The reply says which one each value matched. |
 | `req_ids` | Requisition ids, bare Greenhouse job numbers or JR numbers. |
-| `start_date`, `end_date` | ISO dates. Default: the last 90 days, as the dashboard. |
+| `period` | `last_90d` (default) or `last_365d`, when no dates are given. Not on `get_reqs`, `get_funnel_weekly` or `create_leader_link`. |
+| `start_date`, `end_date` | Calendar dates as YYYY-MM-DD, in the organization timezone. Give both or neither. Default: the last 90 days, as the dashboard. |
 
-Two tools use them:
+Two of them in detail:
 
-- `get_funnel_weekly`: one row per week with recruiter screens, hiring manager screens, onsites, offers extended, offers accepted and starts. Beside each stage's entered count is a held count (`recruiter_screens_held`, `hm_screens_held`, `onsites_held`): the interviews the Interview Calendar calls held that week, each interview once. An interview recorded only by a scorecard (never scheduled in Greenhouse) counts as held on the day the scorecard names unless the organization turns that off in Settings, Organization. A held count is null when the data records no interview at that stage. `group_by` splits it by hiring manager or department.
-- `get_reqs`: one row per requisition with hiring manager, recruiter, department, days open, last activity, candidates by stage, offers out, hires, source mix and a risk flag (stalled, zombie or pipeline gap, the same marks as Open Req Status).
+- `get_funnel_weekly`: one row per week with recruiter screens, hiring manager screens, onsites, offers extended, offers accepted and starts. Beside each stage's entered count is a held count (`recruiter_screens_held`, `hm_screens_held`, `onsites_held`): the interviews the Interview Calendar calls held that week, each interview once. An interview recorded only by a scorecard (never scheduled in Greenhouse) counts as held on the day the scorecard names unless the organization turns that off in Settings, Organization. A held count is null when the data records no interview at that stage. `group_by` splits it by hiring manager or department. Choose the weeks with `weeks` (counted back from today, default 6) or with `start_date` and `end_date` (the Monday weeks that cover the range, counted back from `end_date`, at most 52), not both. `window` in the reply says which weeks were counted.
+- `get_reqs`: one row per requisition with hiring manager, recruiter, department, days open, last activity, candidates by stage, offers out, hires, source mix and a risk flag (stalled, zombie or pipeline gap, the same marks as Open Req Status). It shows requisitions as they stand now: dates do not change the rows, and the reply says so under `notes`.
 
 A name that does not match is an error, never company-wide data. Claude is told what did not match instead of getting a number for the wrong scope.
 
@@ -58,6 +64,42 @@ Two organization settings (Settings, Organization, admins only) shape the answer
 
 - **Show people names to AI connections.** Off by default: Claude sees "Recruiter N" and "Manager N". When on, it sees recruiter and hiring manager names. Candidate names are never shared either way.
 - **Timezone.** Weeks in AI answers and server reports run Monday to Sunday in this timezone (UTC until set). The dashboard itself uses your browser's clock, so set this to the zone your team reads weeks in or the boundary days will differ.
+
+## Errors
+
+Every refusal has the same fields: `error` (a sentence), `error_code`, `error_param` (the input at fault, when there is one), `retryable`, `retry_after_seconds` (when retryable, the longest you should need to wait) and `help`. New codes may be added; none is renamed or removed. An input of the wrong type is turned away by the protocol before it reaches a tool, so that message has no code.
+
+| `error_code` | What happened |
+|---|---|
+| `no_organization` | The account belongs to no PlatoVue organization. |
+| `organization_required` | The account has several organizations and the call named none. |
+| `organization_not_found` | The connection does not cover that organization. |
+| `page_closed` | An admin closed the page this answer comes from. |
+| `filters_locked` | An admin fixed filters the connector cannot apply here. |
+| `unknown_person` | No hiring manager or recruiter matched. |
+| `ambiguous_person` | The name matches more than one person. |
+| `hiring_manager_required` | The call needs a hiring manager. |
+| `unknown_department` | No department or cost center matched. |
+| `mixed_department_kinds` | Departments and cost centers were given together. |
+| `unknown_requisition` | No requisition matched. |
+| `invalid_date` | A date is missing its pair or is not a real YYYY-MM-DD date. |
+| `invalid_date_range` | The range is backwards, too long, after the data, or given beside `weeks`. |
+| `invalid_time_phrase` | `ask` could not read the time phrase in the question. |
+| `no_org_chart` | No organization chart is published. |
+| `not_in_org_chart` | The manager is not in the organization chart. |
+| `view_not_found` | No saved view has that name. |
+| `invalid_view_name` | The view name is not allowed. |
+| `view_needs_filter` | A view was saved with no filter. |
+| `leader_link_failed` | The leader page could not be built for that scope. |
+| `unknown_function` | `get_blueprint` found no such function. |
+| `invalid_plan` | Another plan input is wrong, or there are no past hires to plan from. |
+| `plan_not_filterable` | A hiring-plan question was asked with filters. |
+| `preparing` | The data is being built. |
+| `rate_limited` | Over the hourly limit. |
+| `upstream_error` | PlatoVue could not read its data just now. |
+| `privacy_check_failed` | The answer failed the privacy check and was held back. |
+
+The 17 read tools are marked read-only, so a client can run them without asking. `save_view`, `delete_view` and `create_leader_link` are marked as writes.
 
 ## Disconnect
 
@@ -83,6 +125,6 @@ Organization admins see the last 50 requests for the current organization under 
 
 ## Phase 3 tools
 
-- `save_view(name, filters…)`, `list_views`, `delete_view` — save a named set of filters for your account (for example `exec-team-view` = three hiring managers with `include_reports`). Pass `view` on any tool afterwards; filters given on the call win over the view's. Views belong to you, not the organization.
+- `save_view(name, filters…)`, `list_views`, `delete_view` — save a named set of filters for your account (for example `team-west` = three hiring managers with `include_reports`). A name matches in any case: saving `Team-West` replaces `team-west`, and deleting a view that is already gone is not an error (the reply says `existed: false`). Pass `view` on any tool afterwards; filters given on the call win over the view's. Views belong to you, not the organization.
 - `create_leader_link(view or filters, expiry_days 7|30|90)` — a login-free Leader View page for the scope, as a link. It needs at least one hiring manager in scope, shows open roles, pipeline and time to fill, and never candidate names or ids. Names are pseudonyms unless "Show people names to AI connections" is on.
-- `ask` now reads filters out of the question itself: "funnel for Bastian's org last 4 weeks" becomes hiring manager Bastian with his reporting line over the last four Monday weeks. The response says what it parsed under `filter_context.parsed_from_question`. Explicit filters and a `view` win over anything parsed; an ambiguous or unknown name is left out, never guessed.
+- `ask` now reads filters out of the question itself: "funnel for Avery's org last 4 weeks" becomes hiring manager Avery with their reporting line over the last four Monday weeks. The response says what it parsed under `filter_context.parsed_from_question`. Explicit filters and a `view` win over anything parsed; an ambiguous or unknown name is left out, never guessed.

@@ -26,6 +26,7 @@ import { OVERLAY_Z } from '../common/overlay';
 import { GlassModal } from '../common/overlay/GlassModal';
 import { PanelTitle } from './HeadingsV2';
 import type { PhoneSection } from './phone/phoneSections';
+import { markNavVia } from '../../services/tabViewPayload';
 
 /** Strictly under the overlay stack — including the backdrop — so any drawer
  *  or modal covers the bar rather than tying with it. */
@@ -381,6 +382,8 @@ export function MobileSubTabStrip({ items, activeId, onSelect, ariaLabel, picker
   if (items.length === 0) return null;
 
   const current = items.find(item => item.id === activeId);
+  // Counted as a strip pick (tab_view via; services/tabViewPayload).
+  const pick = (id: string) => { markNavVia('phone_strip'); onSelect(id); };
 
   return (
     <nav aria-label={ariaLabel} className="md:hidden bg-background/95 backdrop-blur-xl border-b border-border">
@@ -392,7 +395,7 @@ export function MobileSubTabStrip({ items, activeId, onSelect, ariaLabel, picker
           <Segmented
             ariaLabel={ariaLabel}
             value={activeId}
-            onChange={onSelect}
+            onChange={pick}
             options={items.map((item) => ({ value: item.id, label: item.label, title: item.description }))}
             className="w-max [&>button]:snap-center [&>button]:whitespace-nowrap"
           />
@@ -437,7 +440,7 @@ export function MobileSubTabStrip({ items, activeId, onSelect, ariaLabel, picker
                   <button
                     type="button"
                     aria-current={active ? 'page' : undefined}
-                    onClick={() => { setPickerOpen(false); if (!active) onSelect(item.id); }}
+                    onClick={() => { setPickerOpen(false); if (!active) pick(item.id); }}
                     className={`flex w-full min-h-[44px] items-start gap-3 rounded-md px-3 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 ${active ? 'bg-muted' : ''}`}
                   >
                     <span className="min-w-0 flex-1">

@@ -110,3 +110,81 @@ test('Phase 3 exports: saved-view helpers, ask parsing and the leader share row 
   assert.deepEqual(Object.keys(patch), ['mcp_views']);
   assert.deepEqual(patch.mcp_views['org-1'].v.filters, { recruiters: ['Ana'] });
 });
+
+test('the action queue runs in the bundle under withTimezone: day counts fall on the organization\'s dates', () => {
+  for (const name of ['actionQueueFromRows', 'actionQueueInputs', 'actionQueueFromInputs', 'actionsInScope']) {
+    assert.ok(typeof bundle[name] === 'function', `${name} missing`);
+  }
+  const now = new Date('2026-10-14T18:00:00.000Z');
+  // Entered the HM screen at 03:00 UTC on Oct 4: Oct 4 in UTC, still Oct 3 in Los Angeles.
+  const entered = new Date('2026-10-04T03:00:00Z');
+  const raw = {
+    requisitions: [{ req_id: 'gh-job-1', req_title: 'Role', function: 'Eng', job_family: null, level: null, location_type: 'Hybrid', location_region: 'AMER', location_city: null, comp_band_min: null, comp_band_max: null, opened_at: new Date('2026-07-01T12:00:00Z'), closed_at: null, status: 'Open', hiring_manager_id: 'gh-hm-1', recruiter_id: 'gh-recruiter-1', business_unit: null, headcount_type: null, priority: null, target_start_date: null, candidate_slate_required: false, search_firm_used: false }],
+    candidates: [{ candidate_id: 'c1', req_id: 'gh-job-1', source: 'Other', applied_at: new Date('2026-09-01T12:00:00Z'), first_contacted_at: null, current_stage: 'HM_SCREEN', current_stage_entered_at: entered, disposition: 'Active', hired_at: null, offer_extended_at: null, offer_accepted_at: null }],
+    events: [{ event_id: 'e1', candidate_id: 'c1', req_id: 'gh-job-1', event_type: 'STAGE_CHANGE', from_stage: null, to_stage: 'HM_SCREEN', actor_user_id: 'u', event_at: entered, metadata_json: null }],
+    users: [{ user_id: 'gh-hm-1', name: 'Hana Example', role: 'HiringManager', team: null, manager_user_id: null, email: null }],
+  };
+  const run = (tz) => bundle.withTimezone(tz, () => {
+    const prepared = bundle.prepareOrgRows(raw, null);
+    return bundle.actionQueueFromRows(prepared, now).filter(a => a.action_type === 'REVIEW_DUE');
+  });
+  const utc = run('UTC');
+  const la = run('America/Los_Angeles');
+  assert.equal(utc.length, 1);
+  assert.equal(la.length, 1);
+  // The same action either way (its id is owner, req and type), waiting one more calendar day in Los Angeles.
+  assert.equal(utc[0].action_id, la[0].action_id);
+  assert.match(utc[0].evidence.short_reason, /^10d waiting/);
+  assert.match(la[0].evidence.short_reason, /^11d waiting/);
+  // Due dates follow the clock passed in, and nothing names the candidate.
+  assert.equal(utc[0].created_at.getTime(), now.getTime());
+  assert.ok(!JSON.stringify([utc[0].title, utc[0].recommended_steps, utc[0].evidence]).includes('c1'));
+  // Done states are passed in (server mode), never read from browser storage.
+  const done = bundle.withTimezone('UTC', () => bundle.actionQueueFromRows(bundle.prepareOrgRows(raw, null), now, { [utc[0].action_id]: 'DONE' }));
+  assert.equal(done.find(a => a.action_id === utc[0].action_id).status, 'DONE');
+  // The filtered pack keeps one queue per rows and clock for a warm snapshot; another timezone builds its own.
+  const prepared = bundle.prepareOrgRows(raw, null);
+  const scope = { filters: { dateRange: { startDate: new Date('2026-07-16T00:00:00Z'), endDate: now }, useWeighted: false, normalizeByLoad: false }, reqIds: null, hiringManagerIds: [], recruiterIds: [], showPeopleNames: false, timezone: 'UTC' };
+  const overdue = (tz) => bundle.withTimezone(tz, () => bundle.filteredPack(prepared, scope, { orgId: 'o', orgName: 'Acme', now }).pack.actions.top_p0[0].due_in_days);
+  assert.equal(overdue('UTC'), -7);
+  assert.equal(overdue('America/Los_Angeles'), -8);
+  assert.equal(overdue('UTC'), -7);
+});
+
+test('a built pack carries the action queue, so its actions section is available', () => {
+  const now = new Date('2026-10-07T03:00:00.000Z');
+  const built = bundle.buildAssistantPack({ raw: { requisitions: [], candidates: [], events: [], users: [] }, storedConfig: null, orgId: 'o', orgName: 'Acme', scope: 'last_90d', now });
+  assert.equal(built.pack.actions.available, true);
+  assert.equal(built.pack.control_tower.action_summary.total_open, 0);
+  assert.deepEqual(built.violations, []);
+});
+
+test('the weekly digest cuts its week on the organization\'s own dates (its config timezone, no caller wrap)', () => {
+  for (const name of ['weeklyDigestFor', 'digestWeekStart', 'checkWeeklyDigestForPII', 'streakWeeks', 'weekCleared']) {
+    assert.ok(typeof bundle[name] === 'function', `${name} missing`);
+  }
+  const tzBefore = process.env.TZ;
+  // Sunday Dec 20, 23:30 in Los Angeles is already Monday Dec 21 in UTC.
+  const sundayNight = new Date('2026-12-21T07:30:00Z');
+  const empty = { requisitions: [], candidates: [], events: [], users: [] };
+  const digest = (timezone) => bundle.weeklyDigestFor(
+    { user_id: 'member-1', email: 'member@example.test' },
+    bundle.prepareOrgRows(empty, { timezone }),
+    null, {}, [], sundayNight, { baseUrl: 'https://app.example.test' },
+  );
+  const la = digest('America/Los_Angeles');
+  const utc = digest('UTC');
+  assert.equal(la.week_start, '2026-12-07');
+  assert.equal(la.content.timezone, 'America/Los_Angeles');
+  assert.equal(utc.week_start, '2026-12-14');
+  assert.equal(bundle.digestWeekStart(sundayNight, 'America/Los_Angeles'), '2026-12-07');
+  assert.equal(bundle.digestWeekStart(sundayNight, 'UTC'), '2026-12-14');
+  // The process clock comes back after each build.
+  assert.equal(process.env.TZ, tzBefore);
+  for (const built of [la, utc]) {
+    assert.deepEqual(built.violations, []);
+    assert.deepEqual(built.sent_action_ids, []);
+    assert.equal(built.content.what_changed.length, 3);
+    assert.ok(built.content.what_changed.every(line => new URL(line.href).searchParams.get('wk') === built.week_start));
+  }
+});

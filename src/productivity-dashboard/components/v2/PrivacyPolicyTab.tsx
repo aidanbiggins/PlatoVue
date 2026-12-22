@@ -11,14 +11,14 @@ import { PanelTitle } from './HeadingsV2';
  * Last change: how AI keys are stored, the full third-party list, and what
  * deleting an organization removes and keeps (self-serve launch).
  */
-export const PRIVACY_POLICY_UPDATED = 'October 2026';
+export const PRIVACY_POLICY_UPDATED = 'December 2026';
 
 const TLDR_ITEMS = [
   'One cookie (sidebar preference)',
   'No ad tech or session recording',
   'Cookieless visit counts on public pages only',
   'AI is opt-in and BYOK only',
-  'Candidate names never go to AI, shares or downloads',
+  'PlatoVue never adds candidate names to AI requests, shares or downloads',
   'Row-level security on all data',
 ];
 
@@ -75,9 +75,15 @@ export function PrivacyPolicyTab() {
             Email address and organization membership, managed through secure
             authentication.
           </Item>
+          <Item term="Monday email">
+            Members of an organization with its own data get an email every
+            Monday with the roles that need them, their open actions and what
+            changed last week; it never carries candidate names, and each
+            member can turn it off from the email or in Settings.
+          </Item>
           <Item term="Product analytics">
-            Lightweight usage counts &mdash; which tabs you visit, when you
-            generate a brief. No candidate names, no PII, no browsing history.
+            Lightweight usage counts &mdash; which tabs you visit and how you got
+            there, when you generate a brief. No candidate names, no PII, no browsing history.
           </Item>
         </dl>
       </Section>

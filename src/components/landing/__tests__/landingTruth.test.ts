@@ -120,9 +120,9 @@ describe('(f) the privacy lines match the privacy policy', () => {
 
   it('makes only the data claims the policy backs', () => {
     // The trust strip's one data line is the policy's own promise, in its words.
-    const TRUST = 'Candidate names never go to AI tools, shared links, or downloads.';
+    const TRUST = 'PlatoVue never adds candidate names to AI requests, shared links, or downloads.';
     expect(landing).toContain(TRUST);
-    expect(policy).toContain('Candidate names never go to AI, shares or downloads');
+    expect(policy).toContain('PlatoVue never adds candidate names to AI requests, shares or downloads');
     expect(landing).not.toContain('Your data stays in your workspace.');
     // Apart from that line, the page's own words say nothing about AI, keys or tracking; the policy does.
     const shellText = landingOnly().filter(file => /\.tsx$/.test(file) && !isDemo(file)).map(file => fs.readFileSync(file, 'utf8')).join('\n').split(TRUST).join('');
@@ -132,7 +132,8 @@ describe('(f) the privacy lines match the privacy policy', () => {
   });
 
   it('loads nothing from another host', () => {
-    expect(landing).not.toMatch(/https?:\/\//);
+    // One address off the site: the public code, as a link nobody loads until they click it.
+    expect(landing.match(/https?:\/\/[^'"`\s]*/g)).toEqual(['https://github.com/aidanbiggins/PlatoVue']);
   });
 });
 

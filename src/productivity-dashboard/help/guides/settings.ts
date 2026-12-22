@@ -974,6 +974,52 @@ export const SETTINGS_ARTICLES: HelpArticle[] = [
   },
 
   {
+    id: 'settings-weekly-email',
+    title: 'Weekly email',
+    area: 'settings',
+    summary: 'Do I get the Monday email?',
+    route: '/settings/weekly-email',
+    keywords: ['weekly email', 'monday email', 'digest', 'email', 'unsubscribe', 'turn off', 'notifications', 'streak'],
+    audience: 'everyone',
+    sections: [
+      {
+        heading: 'What this page is for',
+        paragraphs: [
+          'Turn your Monday email on or off: the roles that need you, your actions and what changed last week.',
+          'The email is on unless you turn it off. Your choice is yours alone, for this organization only. A member of two organizations sets each one.',
+        ],
+      },
+      {
+        heading: 'What the email says',
+        bullets: [
+          'Roles that need you: the roles Open Req Status flags for attention, the same list as the phone\'s Today, with why each is on it.',
+          'Your actions: your open actions from Command Center, each with one link.',
+          'A streak line once you clear your actions 2 weeks in a row: a week counts when every action that email sent was marked done or left the list by the next Monday. A week with no actions neither adds nor breaks it.',
+          'What changed last week: lines from the Weekly hiring update.',
+          'It names roles and the people you already see in PlatoVue. It never carries candidate names.',
+        ],
+      },
+      {
+        heading: 'When it comes, and how to stop it',
+        bullets: [
+          'Every Monday from 07:00 in your organization\'s timezone (Settings › Counting rules). Weeks run Monday to Sunday.',
+          'Every email has a "Turn off this email" link at the bottom. It works without signing in. Your mail app\'s Unsubscribe button does the same.',
+          'Turn it back on here at any time.',
+        ],
+        links: [{ label: 'Privacy policy', article: 'settings-privacy' }],
+      },
+    ],
+    sources: [
+      'components/v2/WeeklyEmailSetting.tsx',
+      'services/weeklyDigestPrefs.ts',
+      'supabase/functions/weekly-digest/compose.ts (sections, streakLine, sendDue)',
+      'components/v2/settingsNav.tsx (description, MEMBER_SETTINGS_IDS)',
+      'components/v2/pageMeta.ts (settings:weekly-email)',
+      'routes/routes.tsx (ROUTE_CONFIG)',
+    ],
+  },
+
+  {
     id: 'settings-pilot-analytics',
     title: 'Usage analytics',
     area: 'settings',

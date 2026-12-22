@@ -14,8 +14,10 @@ jest.mock('../../../../../contexts/AuthContext', () => ({
 }));
 
 const mockFetch = jest.fn();
+const mockFirstVisit = jest.fn();
 jest.mock('../../../../services/adminOrganizationsService', () => ({
   fetchOrganizationsOverview: (...a: any[]) => mockFetch(...a),
+  fetchFirstVisitFunnel: (...a: any[]) => mockFirstVisit(...a),
 }));
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -34,7 +36,19 @@ const ROWS = [
   org({ organization_id: 'gone', name: 'Gone Inc', created_at: '2026-01-01T00:00:00Z', deleted_at: '2026-09-01T00:00:00Z', members: 0, admins: 0 }),
 ];
 
-beforeEach(() => { mockRole = 'super_admin'; mockFetch.mockReset(); });
+beforeEach(() => { mockRole = 'super_admin'; mockFetch.mockReset(); mockFirstVisit.mockReset(); });
+
+it('loads the first-visit readout only when its view is chosen (each load is audited)', async () => {
+  mockFetch.mockResolvedValue(ROWS);
+  mockFirstVisit.mockResolvedValue([]);
+  render(<OrganizationsInternalV2 />);
+  await screen.findByText('Contoso Ltd');
+  expect(mockFirstVisit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'First visit' }));
+  expect(await screen.findByText('No new organizations')).toBeTruthy();
+  expect(mockFirstVisit).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Every view of this page is logged.')).toBeTruthy();
+});
 
 it('is not available to anyone but a super admin, and never calls the service for them', () => {
   mockRole = 'admin';

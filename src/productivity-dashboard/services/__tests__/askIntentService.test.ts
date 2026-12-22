@@ -540,6 +540,30 @@ describe('matchIntent', () => {
   });
 });
 
+describe('count questions reach their count', () => {
+  const factPack = createMinimalFactPack();
+
+  it('counts offers when asked how many, with or without a verb, but not offers waiting or turned down', () => {
+    for (const q of ['How many offers?', 'How many offers did we make?', 'Number of offers extended', 'total offers this quarter']) {
+      expect([q, matchIntent(q, ALL_HANDLERS)?.intent_id]).toEqual([q, 'offer_accept_rate']);
+      const r = handleDeterministicQuery(q, factPack);
+      expect(r.answer_markdown).toContain('## Offers extended');
+      expect(r.citations[0]).toEqual(expect.objectContaining({ key_path: 'control_tower.kpis.offer_count.value', value: 25 }));
+    }
+    // Other counts: the extended count must not headline them.
+    for (const q of ['How many offers are still waiting on a decision?', 'How many offers did candidates turn down?', 'How many offers were accepted?', 'How many offers did we lose?']) {
+      expect(handleDeterministicQuery(q, factPack).answer_markdown).not.toContain('## Offers extended');
+    }
+  });
+
+  it('counts open reqs when asked how many', () => {
+    for (const q of ['How many open reqs?', 'How many open reqs do we have?', 'number of open roles']) {
+      expect([q, matchIntent(q, ALL_HANDLERS)?.intent_id]).toEqual([q, 'forecast_gap']);
+      expect(handleDeterministicQuery(q, factPack).answer_markdown).toContain('## Open reqs');
+    }
+  });
+});
+
 // ─────────────────────────────────────────────────────────────
 // Handler Tests
 // ─────────────────────────────────────────────────────────────
@@ -604,22 +628,148 @@ describe('Intent Handlers', () => {
       expect(response.deep_links.some(d => d.tab === 'control-tower')).toBe(true);
     });
 
-    it('should handle empty P0 actions gracefully', () => {
-      const emptyFactPack = {
-        ...factPack,
-        actions: { ...factPack.actions, top_p0: [] },
-        control_tower: {
-          ...factPack.control_tower,
-          risk_summary: { total_at_risk: 0, by_type: {} },
-          kpis: {
-            ...factPack.control_tower.kpis,
-            stalled_reqs: { ...factPack.control_tower.kpis.stalled_reqs, value: 0 },
-          },
+    // No P0 action, no zombie or stalled req.
+    const quietFactPack = {
+      ...factPack,
+      actions: { ...factPack.actions, top_p0: [] },
+      control_tower: {
+        ...factPack.control_tower,
+        risk_summary: { total_at_risk: 0, by_type: {} },
+        kpis: {
+          ...factPack.control_tower.kpis,
+          stalled_reqs: { ...factPack.control_tower.kpis.stalled_reqs, value: 0 },
         },
-      };
+      },
+    };
 
-      const response = whatsOnFireHandler.handler(emptyFactPack);
+    it('should handle empty P0 actions gracefully', () => {
+      // "Good news" only when no stage stay ran past its SLA either.
+      const response = whatsOnFireHandler.handler({
+        ...quietFactPack,
+        bottlenecks: { ...factPack.bottlenecks, summary: { ...factPack.bottlenecks.summary, total_breaches: 0 } },
+      });
       expect(response.answer_markdown).toContain('Good news');
+    });
+
+    it('names SLA breaches and the worst stage rather than "Good news"', () => {
+      const response = whatsOnFireHandler.handler(quietFactPack);
+      expect(response.answer_markdown).not.toContain('Good news');
+      expect(response.answer_markdown).toContain('25 times a candidate waited in a stage past its SLA [1]');
+      // A pack without per-stage counts names the page's first-ranked stage, as such.
+      expect(response.answer_markdown).toContain('Ranked first on the Bottlenecks page: HM Interview, median wait 96h [2] against a 72h SLA');
+      expect(response.citations).toEqual([
+        expect.objectContaining({ ref: '[1]', key_path: 'bottlenecks.summary.total_breaches', value: 25 }),
+        expect.objectContaining({ ref: '[2]', key_path: 'bottlenecks.top_stages[0].median_hours', value: 96 }),
+      ]);
+      expect(response.deep_links.some(d => d.tab === 'bottlenecks')).toBe(true);
+    });
+
+    // The pack's count over every stage (summary.most_breached_stage).
+    const counted = (most: { stage: string; display_name: string; breach_count: number; sla_hours: number }) => ({
+      ...factPack.bottlenecks,
+      summary: { ...factPack.bottlenecks.summary, most_breached_stage: most },
+    });
+
+    it('names the stage with the most waits past SLA when the pack counts them per stage', () => {
+      const response = whatsOnFireHandler.handler({
+        ...quietFactPack,
+        bottlenecks: counted({ stage: 'SCREEN', display_name: 'Recruiter Screen', breach_count: 15, sla_hours: 48 }),
+      });
+      expect(response.answer_markdown).toContain('Most waits past SLA: Recruiter Screen, 15 [2] past its 48h SLA (median wait 48h)');
+      expect(response.citations[1]).toEqual(expect.objectContaining({ key_path: 'bottlenecks.summary.most_breached_stage.breach_count', value: 15 }));
+    });
+
+    it('names the most-breached stage even when it is not one of the five ranked stages', () => {
+      const response = whatsOnFireHandler.handler({
+        ...quietFactPack,
+        bottlenecks: counted({ stage: 'OFFER', display_name: 'Offer Stage', breach_count: 18, sla_hours: 72 }),
+      });
+      expect(response.answer_markdown).toContain('Most waits past SLA: Offer Stage, 18 [2] past its 72h SLA\n');
+    });
+
+    it('gives no all-clear while stage times are still being measured', () => {
+      const response = whatsOnFireHandler.handler({
+        ...quietFactPack,
+        bottlenecks: { ...factPack.bottlenecks, available: false, pending: true, summary: { ...factPack.bottlenecks.summary, total_breaches: 0 } },
+      });
+      expect(response.answer_markdown).not.toContain('Good news');
+      expect(response.answer_markdown).toContain('Stage times are still being measured');
+    });
+
+    it('says nothing about SLAs when the bottleneck section is not available', () => {
+      const response = whatsOnFireHandler.handler({
+        ...quietFactPack,
+        bottlenecks: { ...factPack.bottlenecks, available: false },
+      });
+      expect(response.answer_markdown).toContain('Good news');
+      expect(response.answer_markdown).not.toContain('SLA');
+    });
+
+    // The phone's Today list (owner decision 2026-12-21: one "needs attention" list).
+    const attention = {
+      available: true,
+      open_roles: 6,
+      count: 4,
+      top: [
+        { req_id: 'r2', req_title: 'Data Engineer', signals: [{ id: 'no-movement', title: 'No recorded stage movement', count: 5 }, { id: 'stage-aging:Onsite', title: 'Onsite: longer than the historical comparison', count: 2 }], business_days_without_movement: 12, waiting: 3 },
+        { req_id: 'r1', req_title: 'Account Executive', signals: [{ id: 'stage-aging:Review', title: 'Review: longer than the historical comparison', count: 1 }], business_days_without_movement: 3, waiting: 0 },
+        { req_id: 'r9', req_title: 'Designer', signals: [{ id: 'no-movement', title: 'No recorded stage movement', count: 0 }], business_days_without_movement: 20, waiting: 0 },
+      ],
+    };
+    const noBreaches = { ...factPack.bottlenecks, summary: { ...factPack.bottlenecks.summary, total_breaches: 0 } };
+
+    it('leads with the roles needing attention, in the list\'s order, each with its top finding and count', () => {
+      const response = whatsOnFireHandler.handler({ ...factPack, attention_roles: attention });
+      const md = response.answer_markdown;
+      expect(md.startsWith('## What needs attention\n\n### Roles needing attention\n\n4 [1] of 6 open roles [2] need attention by the open-role rules.')).toBe(true);
+      expect(md).toContain('1. **Data Engineer** - No recorded stage movement, 5 applications [3]\n2. **Account Executive** - Review: longer than the historical comparison, 1 application [4]\n3. **Designer** - No recorded stage movement, 0 applications [5]\n\nThe rest are on Open Req Status.');
+      // The actions, the req-health counts and the SLA line follow, unchanged.
+      expect(md.indexOf('Roles needing attention')).toBeLessThan(md.indexOf('Critical Actions'));
+      expect(md).toContain('zombie');
+      expect(md).toContain('SLA');
+      expect(response.citations.slice(0, 5).map(c => [c.ref, c.key_path, c.value])).toEqual([
+        ['[1]', 'attention_roles.count', 4],
+        ['[2]', 'attention_roles.open_roles', 6],
+        ['[3]', 'attention_roles.top[0].signals[0].count', 5],
+        ['[4]', 'attention_roles.top[1].signals[0].count', 1],
+        ['[5]', 'attention_roles.top[2].signals[0].count', 0],
+      ]);
+      const pack = { ...factPack, attention_roles: attention };
+      for (const c of response.citations.slice(0, 5)) expect(resolveKeyPath(pack, c.key_path)).toBe(c.value);
+      expect(response.deep_links[0]).toEqual(expect.objectContaining({ label: 'View roles needing attention', tab: 'open-req-status', params: expect.objectContaining({ view: 'attention' }) }));
+    });
+
+    it('answers "what should I focus on" with the same roles', () => {
+      expect(matchIntent('What should I focus on?', ALL_HANDLERS)?.intent_id).toBe('whats_on_fire');
+      expect(matchIntent('Where should we focus this week?', ALL_HANDLERS)?.intent_id).toBe('whats_on_fire');
+      const response = handleDeterministicQuery('What should I focus on?', { ...factPack, attention_roles: attention });
+      expect(response.answer_markdown).toContain('1. **Data Engineer**');
+    });
+
+    it('gives the all-clear with the roles\' own empty line when no role needs attention', () => {
+      const response = whatsOnFireHandler.handler({ ...quietFactPack, bottlenecks: noBreaches, attention_roles: { ...attention, count: 0, top: [] } });
+      expect(response.answer_markdown).toContain('Good news');
+      expect(response.answer_markdown).toContain('No open role needs attention by the open-role rules.');
+    });
+
+    it('gives no all-clear while the roles are still being worked out', () => {
+      const response = whatsOnFireHandler.handler({ ...quietFactPack, bottlenecks: noBreaches, attention_roles: { available: false, pending: true, open_roles: 0, count: 0, top: [] } });
+      expect(response.answer_markdown).not.toContain('Good news');
+      expect(response.answer_markdown).toContain('Roles needing attention are still being worked out.');
+    });
+
+    it('lists no role for a member who cannot open Open Req Status', () => {
+      const pack = { ...factPack, attention_roles: attention, meta: { ...factPack.meta, access: { closed_sections: ['attention_roles'], closed_intents: [] } } };
+      const response = whatsOnFireHandler.handler(pack);
+      expect(response.answer_markdown).not.toContain('Data Engineer');
+      expect(response.citations.some(c => c.key_path.startsWith('attention_roles'))).toBe(false);
+    });
+
+    it('closes the section by the Open Req Status page', () => {
+      const member = { pages: ['group:command-center'], lockedFilters: null, hideOfferPay: false };
+      const pack = withMemberAccess({ ...factPack, attention_roles: attention }, member);
+      expect(pack.meta.access?.closed_sections).toContain('attention_roles');
+      expect(packForModel(pack).attention_roles).toBeUndefined();
     });
   });
 
@@ -959,6 +1109,40 @@ describe('Intent Handlers', () => {
       expect(response.citations.some(c => c.key_path.includes('bottlenecks'))).toBe(true);
     });
 
+    it('names the stage with the most waits past SLA, by its count, beside the lowest pass-through', () => {
+      const bottlenecks = {
+        ...factPack.bottlenecks,
+        summary: { ...factPack.bottlenecks.summary, most_breached_stage: { stage: 'SCREEN', display_name: 'Recruiter Screen', breach_count: 15, sla_hours: 48 } },
+      };
+      const response = bottleneckAnalysisHandler.handler({ ...factPack, bottlenecks });
+      expect(response.answer_markdown).toContain('**By SLA breaches:** Recruiter Screen has the most waits past SLA, 15 [1] past its 48h SLA (15% of its waits; median wait 48h)');
+      expect(response.answer_markdown).toContain('**By pass-through:** Recruiter Screen moves on the smallest share of the candidates who reach it, 40% [2]');
+      expect(response.citations[0]).toEqual(expect.objectContaining({ key_path: 'bottlenecks.summary.most_breached_stage.breach_count', value: 15 }));
+    });
+
+    it('names a most-breached stage outside the five ranked ones by its count and SLA alone', () => {
+      const bottlenecks = {
+        ...factPack.bottlenecks,
+        summary: { ...factPack.bottlenecks.summary, most_breached_stage: { stage: 'OFFER', display_name: 'Offer Stage', breach_count: 18, sla_hours: 72 } },
+      };
+      const response = bottleneckAnalysisHandler.handler({ ...factPack, bottlenecks });
+      expect(response.answer_markdown).toContain('**By SLA breaches:** Offer Stage has the most waits past SLA, 18 [1] past its 72h SLA\n');
+    });
+
+    it('without per-stage counts, names the Bottlenecks page\'s first stage on its own basis', () => {
+      const response = bottleneckAnalysisHandler.handler(factPack);
+
+      // SLA: the Bottlenecks page's first stage. Pass-through: velocity.bottleneck_stage.
+      expect(response.answer_markdown).toContain('**Against its SLA:** HM Interview, where 35% [1] of waits ran past its 72h SLA (median wait 96h)');
+      expect(response.answer_markdown).toContain('**By pass-through:** Recruiter Screen moves on the smallest share of the candidates who reach it, 40% [2]');
+      // The fractions themselves are cited: a rounded percent against a fraction fails the resolver's check.
+      expect(response.citations.slice(0, 3)).toEqual([
+        expect.objectContaining({ ref: '[1]', key_path: 'bottlenecks.top_stages[0].breach_rate', value: 0.35 }),
+        expect.objectContaining({ ref: '[2]', key_path: 'velocity.funnel[1].conversion_rate', value: 0.4 }),
+        expect.objectContaining({ ref: '[3]', key_path: 'bottlenecks.summary.total_breaches', value: 25 }),
+      ]);
+    });
+
     it('should include deep links to bottlenecks page', () => {
       const response = bottleneckAnalysisHandler.handler(factPack);
 
@@ -996,6 +1180,9 @@ describe('Intent Handlers', () => {
         expect(response.answer_markdown).toContain('- Snapshots: 4');
         expect(response.answer_markdown).toContain('Import data snapshots more frequently');
         expect(response.citations[0].key_path).toBe('bottlenecks.coverage.is_sufficient');
+        // The pass-through reading needs no stage timing, so it is still named.
+        // Named as the SLA table names it, not by its raw key.
+        expect(response.answer_markdown).toContain('**By pass-through:** Recruiter Screen moves on the smallest share of the candidates who reach it, 40% [2]');
       });
 
       it('an ATS workspace short of stage-entry events: stage history advice, never snapshots', () => {

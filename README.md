@@ -112,7 +112,7 @@ To run it for real you also apply every file in `supabase/migrations/` in order,
 The checks the owner runs before every change:
 
 ```bash
-npm test -- --watchAll=false   # about 12,500 Jest tests
+npm test -- --watchAll=false   # about 13,000 Jest tests
 npm run typecheck
 npm run build
 npm run qa:all                 # tests, typecheck, build, lint and the UI audits
@@ -192,7 +192,8 @@ Nothing else is claimed here. CSV imports from ATSs other than Greenhouse were t
 - **A shared Leader View's "Week of" label** can show the day before for a viewer west of the person who shared it.
 - **Edge Functions refuse every browser until you set `ALLOWED_ORIGINS`** (a Supabase secret listing your app's address). This is on purpose; it looks like a broken app until you set it.
 - **Changes from October 9 to November 14, 2026 were not part of the last full code review.**
-- **The code is large** (about 2,400 files and 130 database migrations) and was written for one team's habits. Expect to read and change it.
+- **The chance-to-fill estimates run high.** On the account it was built on, roles shown as likely to fill were filled from those same candidates less often than the estimate said. The pipeline drawer shows past estimates beside what happened, once enough past roles have an outcome. Treat a green pipeline as a hint, not a reason to stop sourcing.
+- **The code is large** (about 2,500 files and 137 database migrations) and was written for one team's habits. Expect to read and change it.
 
 ---
 

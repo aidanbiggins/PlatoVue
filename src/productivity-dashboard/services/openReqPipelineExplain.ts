@@ -402,7 +402,7 @@ export function stageVolumeSentence(stage: StageEvidence, signal: StageSignal): 
   if (signal.covered?.volume) {
     const by = signal.covered;
     const volume = by.volume!;
-    return `Covered: the ${peopleOf(by.current.length)} in ${by.label} alone are enough to fill ${openingsOf(volume.needed)} (${percentOf(volume.projection.fillProbability)} modelled chance, about ${(volume.projection.expectedAcceptances ?? 0).toFixed(1)} expected accepted offers). No more pipeline is needed in ${stage.label}.`;
+    return `Covered: the ${peopleOf(by.current.length)} in ${by.label} alone look like enough to fill ${openingsOf(volume.needed)} (${percentOf(volume.projection.fillProbability)} modelled chance, about ${(volume.projection.expectedAcceptances ?? 0).toFixed(1)} expected accepted offers) if rates hold. Keep sourcing until an offer is accepted.`;
   }
   const volume = signal.volume;
   if (!volume) return null;

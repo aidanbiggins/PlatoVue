@@ -101,6 +101,11 @@ function fakeSupabase(db, options = {}) {
 
 const fakeBundle = {
   PACK_SCOPES: ['last_90d', 'last_365d'],
+  // ask refuses a bundle without these (server/mcpTools.mjs ASK_BUNDLE_FUNCTIONS).
+  withMemberAccess: (pack) => pack,
+  isBlueprintQuestion: () => false,
+  parseAskScope: () => null,
+  isOutreachQuestion: () => false,
   BUILDER_VERSION: 'test/1',
   deepLinkHref: (spec, origin) => `${origin}/${spec.tab}?${new URLSearchParams(spec.params || {})}`,
   answerFromPack: (question, pack, asOf) => ({
@@ -211,12 +216,18 @@ test('GET and DELETE are 405 (stateless), the kill switch is 503', async () => {
   assert.equal((await off.handler(post(rpcBody('initialize', {})))).status, 503);
 });
 
-test('a signed-in user lists the nineteen tools', async () => {
+test('a signed-in user lists the twenty tools', async () => {
   const { handler } = makeServer(dbWithPack());
   const response = await handler(post(rpcBody('tools/list', {}), { authorization: `Bearer ${await token()}` }));
   assert.equal(response.status, 200);
   const body = await result(response);
   const names = body.result.tools.map(t => t.name).sort();
+  // Read tools can run without asking; the three that write must not look read-only.
+  const writes = body.result.tools.filter(t => t.annotations?.readOnlyHint !== true).map(t => t.name).sort();
+  assert.deepEqual(writes, ['create_leader_link', 'delete_view', 'save_view']);
+  assert.equal(body.result.tools.find(t => t.name === 'create_leader_link').annotations.openWorldHint, true);
+  // A client that fills in schema defaults must not send these beside a view's dates.
+  for (const t of body.result.tools) for (const key of ['period', 'weeks']) assert.ok(!('default' in (t.inputSchema.properties?.[key] ?? {})), `${t.name}.${key}`);
   assert.deepEqual(names, ['ask', 'create_leader_link', 'delete_view', 'get_actions', 'get_benchmarks', 'get_blueprint', 'get_conversion', 'get_dispositions', 'get_funnel_weekly', 'get_offers', 'get_outreach', 'get_overview', 'get_people', 'get_pipeline', 'get_reqs', 'get_source_performance', 'glossary', 'list_organizations', 'list_views', 'save_view']);
 });
 

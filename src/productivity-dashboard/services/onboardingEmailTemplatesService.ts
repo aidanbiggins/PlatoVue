@@ -1,5 +1,5 @@
 /**
- * Super-admin editing of the onboarding emails' wording (migration 127).
+ * Super-admin editing of the onboarding emails' wording (migration 127; Greenhouse ready, 135).
  *
  * Reads and saves go through admin_onboarding_email_templates() and
  * admin_save_onboarding_email_template(), which refuse anyone but a super
@@ -9,13 +9,13 @@
  */
 
 import { supabase } from '../../lib/supabase';
-import type { OnboardingEmailDraft, OnboardingEmailKind, OnboardingEmailTemplate } from '../utils/onboardingEmailTemplate';
+import { EMAIL_KINDS, type OnboardingEmailDraft, type OnboardingEmailKind, type OnboardingEmailTemplate } from '../utils/onboardingEmailTemplate';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 function toTemplate(row: any): OnboardingEmailTemplate {
   return {
-    kind: row.kind === 'nudge' ? 'nudge' : 'welcome',
+    kind: EMAIL_KINDS.find(k => k.kind === row.kind)?.kind ?? 'welcome',
     subject: text(row.subject),
     body: text(row.body),
     button_label: text(row.button_label),

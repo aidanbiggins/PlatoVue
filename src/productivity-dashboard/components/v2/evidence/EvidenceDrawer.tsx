@@ -58,6 +58,7 @@ import { PersonNameText } from '../common/personLine';
 import { GLANCE_MAX_GROUPS, glanceDimensions, inGlanceGroup, type GlanceDimension } from './evidenceGlance';
 import { RowsAtGlance } from './RowsAtGlance';
 import { RecordingEvidenceSection } from './RecordingEvidenceSection';
+import { UsageEventEvidenceSection } from './UsageEventEvidenceSection';
 
 /** Canonical stage keys read as the tables name them ("HM Screen", not "HM SCREEN"); an ATS's own stage name passes through. */
 const STAGE_LABEL = new Map<string, string>([
@@ -307,6 +308,7 @@ function ReqCellLink({ reqId, reqNumber, label, className = '', onLeave }: {
 function sectionCount(spec: EvidenceSectionSpec): number {
   if (spec.shape === 'outreach') return spec.outreach?.total ?? 0;
   if (spec.shape === 'recording') return spec.recordings?.length ?? 0;
+  if (spec.shape === 'usageEvent') return spec.usageEvents?.length ?? 0;
   return spec.shape === 'reqSummary' && spec.requisitions ? spec.requisitions.length : spec.rows.length;
 }
 
@@ -1332,6 +1334,8 @@ export function EvidenceDrawer({ open, title, subtitle = 'Evidence', description
       ) : (
         sections.map(spec => (spec.shape === 'outreach'
           ? <OutreachEvidenceSection key={spec.key} spec={spec} sectionId={`${evidenceId}-${spec.key}`} />
+          : spec.shape === 'usageEvent'
+          ? <UsageEventEvidenceSection key={spec.key} spec={spec} sectionId={`${evidenceId}-${spec.key}`} headerInTitle={countInTitle} />
           : spec.shape === 'recording'
           ? <RecordingEvidenceSection key={spec.key} spec={spec} sectionId={`${evidenceId}-${spec.key}`} headerInTitle={countInTitle}
               renderCandidate={candidateId => <EvidenceCandidateLabel candidateId={candidateId} atsCandidateId={null} onLeave={inRouter && links ? onClose : undefined} />} />

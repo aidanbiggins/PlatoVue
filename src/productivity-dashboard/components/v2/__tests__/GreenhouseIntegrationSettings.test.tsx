@@ -14,15 +14,21 @@ function mockGhState(): {
   updateResult: { data: unknown[] | null; error: { message: string } | null };
   /** False: a new org, nothing discovered and no integration row. */
   connected: boolean;
+  /** The server's example-data flag (organizations.example_data_at, migration 133); null: it cannot answer (before 133). */
+  example: boolean | null;
 } {
   const g = globalThis as unknown as { __ghTestState?: ReturnType<typeof mockGhState> };
   if (!g.__ghTestState) {
-    g.__ghTestState = { queries: [], updateResult: { data: [{ id: 'integration-1' }], error: null }, connected: true };
+    g.__ghTestState = { queries: [], updateResult: { data: [{ id: 'integration-1' }], error: null }, connected: true, example: null };
   }
   return g.__ghTestState;
 }
 
 function mockGhSelectData(table: string, cols: string): unknown {
+  if (table === 'organizations' && cols.includes('example_data_at')) {
+    const example = mockGhState().example;
+    return example === null ? null : { example_data_at: example ? '2026-12-20T10:00:00Z' : null };
+  }
   if (!mockGhState().connected && (table === 'gh_tenant_fingerprint' || table === 'gh_integrations')) return null;
   if (table === 'gh_tenant_fingerprint') {
     if (cols.trim() === 'discovered_payload') {
@@ -103,6 +109,7 @@ beforeEach(() => {
   gh().queries = [];
   gh().updateResult = { data: [{ id: 'integration-1' }], error: null };
   gh().connected = true;
+  gh().example = null;
   // A stale org id in localStorage must never be what the component queries.
   jest.spyOn(Storage.prototype, 'getItem').mockImplementation(
     (key: string) => (key === 'current_org_id' ? 'stale-org-from-localstorage' : null),
@@ -400,6 +407,53 @@ describe('Connect Greenhouse (Harvest v3 only)', () => {
     expect(calledFunctions()).toEqual(['greenhouse-validate-key', 'greenhouse-discover']);
   });
 
+  describe('the first connection goes to the waiting screen (item 2, slice 5)', () => {
+    const handOffs: unknown[] = [];
+    const take = (event: Event) => { event.preventDefault(); handOffs.push((event as CustomEvent).detail); };
+    beforeEach(() => { handOffs.length = 0; window.addEventListener('platovue:gh-first-sync', take); });
+    afterEach(() => window.removeEventListener('platovue:gh-first-sync', take));
+    const connectReplies = (created: boolean, warning: string | null = null) => (url: string) => {
+      if (url.endsWith('/greenhouse-validate-key')) return reply(200, { ok: true, version: 'v3', created, v3_validated_at: '2026-12-21T09:00:00Z', offers_visible: !warning, warning });
+      if (url.endsWith('/greenhouse-discover')) return reply(200, { ok: true, summary: SUMMARY, schema_hash: 'hash-new' });
+      if (url.endsWith('/greenhouse-backfill')) return reply(200, { report: { jobs: { rows_persisted: 4, status: 'completed' } } });
+      return reply(404, {});
+    };
+
+    it('hands a new connection in an empty workspace to the app shell, with its warning, and does not pull from Settings', async () => {
+      fetchMock.mockImplementation(connectReplies(true, 'Connected, but Greenhouse returned no offers.'));
+      render(<GreenhouseIntegrationSettings />);
+      await fillAndConnect();
+      await waitFor(() => expect(handOffs).toEqual([{ orgId: 'org-from-auth', warning: 'Connected, but Greenhouse returned no offers.' }]));
+      await waitFor(() => expect(screen.getByRole('region', { name: 'Sync status' })).toBeTruthy());
+      expect(calledFunctions()).toEqual(['greenhouse-validate-key', 'greenhouse-discover']);
+    });
+
+    it('keeps a replaced credential on Settings', async () => {
+      fetchMock.mockImplementation(connectReplies(false));
+      render(<GreenhouseIntegrationSettings />);
+      await fillAndConnect();
+      await waitFor(() => expect(screen.getByRole('region', { name: 'Sync status' })).toBeTruthy());
+      expect(handOffs).toEqual([]);
+    });
+
+    it('keeps a workspace this browser holds rows for on Settings, and pulls from there as before', async () => {
+      fetchMock.mockImplementation(connectReplies(true));
+      const value = { state: { dataStore: { importSource: 'csv', requisitions: [{ req_id: 'r1' }] } }, clearPersistedData: jest.fn() } as unknown as React.ContextType<typeof DashboardContext>;
+      render(<DashboardContext.Provider value={value}><GreenhouseIntegrationSettings /></DashboardContext.Provider>);
+      await fillAndConnect();
+      await waitFor(() => expect(calledFunctions()).toEqual(['greenhouse-validate-key', 'greenhouse-discover', 'greenhouse-backfill']));
+      expect(handOffs).toEqual([]);
+    });
+
+    it('pulls from Settings as before when nothing takes the hand-off', async () => {
+      window.removeEventListener('platovue:gh-first-sync', take);
+      fetchMock.mockImplementation(connectReplies(true));
+      render(<GreenhouseIntegrationSettings />);
+      await fillAndConnect();
+      await waitFor(() => expect(calledFunctions()).toEqual(['greenhouse-validate-key', 'greenhouse-discover', 'greenhouse-backfill']));
+    });
+  });
+
   it('records gh_connect_started and _succeeded, with no credential or message in the properties', async () => {
     fetchMock.mockImplementation((url: string) => {
       if (url.endsWith('/greenhouse-validate-key')) return reply(200, { ok: true, version: 'v3', created: true, v3_validated_at: '2026-10-07T09:00:00Z', warning: null });
@@ -461,6 +515,70 @@ describe('Connect Greenhouse (Harvest v3 only)', () => {
     await waitFor(() => expect(screen.getByRole('region', { name: 'Sync status' })).toBeTruthy());
     expect(clear).toHaveBeenCalledTimes(1);
     expect(order.slice(0, 2)).toEqual(['clear', 'greenhouse-validate-key']);
+  });
+
+  it('on example data, once Connect has removed it, the first pull still goes to the waiting screen', async () => {
+    const handOffs: unknown[] = [];
+    const take = (event: Event) => { event.preventDefault(); handOffs.push((event as CustomEvent).detail); };
+    window.addEventListener('platovue:gh-first-sync', take);
+    try {
+      fetchMock.mockImplementation((url: string) => {
+        if (url.endsWith('/greenhouse-validate-key')) return reply(200, { ok: true, version: 'v3', created: true, v3_validated_at: '2026-12-21T09:00:00Z', offers_visible: true, warning: null });
+        if (url.endsWith('/greenhouse-discover')) return reply(200, { ok: true, summary: SUMMARY, schema_hash: 'hash-new' });
+        if (url.endsWith('/greenhouse-backfill')) return reply(200, { report: { jobs: { rows_persisted: 4, status: 'completed' } } });
+        return reply(404, {});
+      });
+      // The provider as the app has it: the example rows are held until the clear empties the store.
+      function Provider() {
+        const [requisitions, setRequisitions] = React.useState<unknown[]>([{ req_id: 'example-1' }]);
+        const value = {
+          state: { dataStore: { importSource: requisitions.length ? 'demo' : null, requisitions } },
+          // RESET empties the store, then the clear waits on the server (useDataLifecycle), so the page re-renders before the connect goes on.
+          clearPersistedData: async () => { setRequisitions([]); await new Promise((done) => setTimeout(done, 0)); return { success: true }; },
+        } as unknown as React.ContextType<typeof DashboardContext>;
+        return <DashboardContext.Provider value={value}><GreenhouseIntegrationSettings /></DashboardContext.Provider>;
+      }
+      render(<Provider />);
+      await fillAndPress('Remove example data and connect');
+      await waitFor(() => expect(handOffs).toEqual([{ orgId: 'org-from-auth', warning: null }]));
+      await waitFor(() => expect(screen.getByRole('region', { name: 'Sync status' })).toBeTruthy());
+      expect(calledFunctions()).toEqual(['greenhouse-validate-key', 'greenhouse-discover']);
+    } finally {
+      window.removeEventListener('platovue:gh-first-sync', take);
+    }
+  });
+
+  it('in a browser that never loaded the example data, the server\'s flag still has it removed first', async () => {
+    const order: string[] = [];
+    const clear = jest.fn(() => { order.push('clear'); return Promise.resolve({ success: true }); });
+    fetchMock.mockImplementation((url: string) => {
+      order.push(String(url).split('/').pop() ?? '');
+      if (url.endsWith('/greenhouse-validate-key')) return reply(200, { ok: true, version: 'v3', created: true, v3_validated_at: '2026-10-19T09:00:00Z', offers_visible: true, warning: null });
+      if (url.endsWith('/greenhouse-discover')) return reply(200, { ok: true, summary: SUMMARY, schema_hash: 'hash-new' });
+      if (url.endsWith('/greenhouse-backfill')) return reply(200, { report: {} });
+      return reply(404, {});
+    });
+    gh().example = true;
+    // Nothing in this browser says example data: no localStorage, and its rows have not loaded.
+    const value = { state: { dataStore: { importSource: null } }, clearPersistedData: clear } as unknown as React.ContextType<typeof DashboardContext>;
+    render(<DashboardContext.Provider value={value}><GreenhouseIntegrationSettings /></DashboardContext.Provider>);
+    expect(await screen.findByText(/This workspace is showing example data\. Connecting removes it first/)).toBeTruthy();
+    expect(gh().queries.some(q => q.table === 'organizations' && q.eqs.some(([col, val]) => col === 'id' && val === 'org-from-auth'))).toBe(true);
+    await fillAndPress('Remove example data and connect');
+    await waitFor(() => expect(order.slice(0, 2)).toEqual(['clear', 'greenhouse-validate-key']));
+  });
+
+  it('the server saying "no example data" wins over a browser that still remembers some: nothing is cleared', async () => {
+    const clear = jest.fn();
+    fetchMock.mockImplementation(() => reply(409, { ok: false, reason: 'org_has_data', message: 'This workspace already holds imported or sample data.' }));
+    gh().example = false;
+    // This browser loaded example data once; another browser has since cleared it and imported a file.
+    const value = { state: { dataStore: { importSource: 'demo' } }, clearPersistedData: clear } as unknown as React.ContextType<typeof DashboardContext>;
+    render(<DashboardContext.Provider value={value}><GreenhouseIntegrationSettings /></DashboardContext.Provider>);
+    await waitFor(() => expect(screen.queryByText(/showing example data/)).toBeNull());
+    await fillAndPress('Connect');
+    expect(await screen.findByText('This workspace already holds imported or sample data.')).toBeTruthy();
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it('connects nothing when the example data cannot be removed', async () => {

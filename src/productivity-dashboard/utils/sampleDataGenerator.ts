@@ -4,6 +4,7 @@
 import { subDays, addDays, format, differenceInDays } from 'date-fns';
 import { DataSnapshot, SnapshotEvent, SnapshotEventType, EventConfidence } from '../types/snapshotTypes';
 import { CanonicalStage } from '../types/entities';
+import { calendarDays } from '../../shared/calendarDays';
 
 const FUNCTIONS = ['Engineering', 'Product', 'Sales', 'G&A', 'Marketing'];
 const JOB_FAMILIES = ['Backend', 'Frontend', 'Fullstack', 'Security', 'Mobile', 'Data', 'DevOps'];
@@ -11,6 +12,12 @@ const LEVELS = ['IC1', 'IC2', 'IC3', 'IC4', 'IC5', 'M1', 'M2', 'M3'];
 const LOCATION_TYPES = ['Remote', 'Hybrid', 'Onsite'];
 const REGIONS = ['AMER', 'EMEA', 'APAC'];
 const SOURCES = ['Referral', 'Inbound', 'Sourced', 'Agency', 'Internal'];
+/**
+ * A stalled role needs this many days between opening and going quiet: a
+ * week for its journeys to end and their exits to land, three days that
+ * take no new applications (as before "now"), and a week of applications.
+ */
+const MIN_DAYS_BEFORE_QUIET = 17;
 
 // Realistic funnel stages with conversion rates (percentage that advances)
 // Using canonical stage names that match the app's expected values
@@ -171,7 +178,8 @@ export function generateSampleData(config: {
   const requisitions: string[] = [];
   requisitions.push('req_id,req_title,function,job_family,level,location_type,location_region,location_city,comp_band_min,comp_band_max,opened_at,closed_at,status,hiring_manager_id,recruiter_id,business_unit,headcount_type,priority,target_start_date,candidate_slate_required,search_firm_used');
 
-  const reqData: { id: string; openedAt: Date; recruiterId: string; hmId: string }[] = [];
+  // `quietSince`: a stalled role (see below) has no activity after this moment.
+  const reqData: { id: string; openedAt: Date; recruiterId: string; hmId: string; status: string; quietSince: Date | null }[] = [];
 
   for (let i = 1; i <= reqCount; i++) {
     // Spread req ages: some old (90+ days), some mid (30-90), some new (<30)
@@ -210,13 +218,35 @@ export function generateSampleData(config: {
     const hmId = hmNames[(i - 1) % hmCount].id;
 
     const reqId = `req_${sessionId}_${i}`;
-    reqData.push({ id: reqId, openedAt, recruiterId, hmId });
+    reqData.push({ id: reqId, openedAt, recruiterId, hmId, status, quietSince: null });
 
     const targetStart = status === 'Open' ? formatDate(addDays(openedAt, 60 + Math.floor(Math.random() * 30))) : '';
 
     requisitions.push(
       `${reqId},${level} ${jf} Engineer,${func},${jf},${level},${locType},${region},,100000,200000,${formatDate(openedAt)},${closedAt},${status},${hmId},${recruiterId},${func},New,P1,${targetStart},false,false`
     );
+  }
+
+  // Stalled roles. The application stall further down only holds back
+  // feedback, so no role ever stopped moving and a first visit could read
+  // "No role needs attention". Each open role open long enough goes quiet
+  // with the same odds and length as that stall (15%, 15-25 days): its
+  // applications arrive and move only before then and stay where they are,
+  // so the Open Req rule (no recorded stage movement) has something to find.
+  // At least one role when any is old enough: the example data always shows
+  // the rule firing.
+  const openReqs = reqData.filter(req => req.status === 'Open');
+  const stallFor = (req: typeof reqData[number], stallDays: number) => {
+    const quietSince = subDays(now, stallDays);
+    if (calendarDays(quietSince, req.openedAt) >= MIN_DAYS_BEFORE_QUIET) req.quietSince = quietSince;
+  };
+  for (const req of openReqs) {
+    const stallDays = Math.floor(Math.random() * 10) + 15;
+    if (Math.random() < 0.15) stallFor(req, stallDays);
+  }
+  if (!openReqs.some(req => req.quietSince)) {
+    const oldest = [...openReqs].sort((a, b) => a.openedAt.getTime() - b.openedAt.getTime())[0];
+    if (oldest) stallFor(oldest, 15);
   }
 
   // Generate Candidates with realistic funnel progression.
@@ -236,11 +266,15 @@ export function generateSampleData(config: {
 
     for (let c = 0; c < candCount; c++) {
       const candId = `cand_${sessionId}_${candidateIndex}`;
-      const appliedAt = randomDate(req.openedAt, subDays(now, 3));
+      // A stalled role's journeys stop a week before it went quiet: an exit
+      // lands up to 6 days after the last stage, and an onsite's feedback up
+      // to 6 days after it starts.
+      const activeUntil = req.quietSince ? subDays(req.quietSince, 7) : now;
+      const appliedAt = randomDate(req.openedAt, subDays(activeUntil, 3));
       const firstContactAt = addDays(appliedAt, Math.floor(Math.random() * 3) + 1);
 
       // Simulate the candidate's journey through the funnel
-      const journey = simulateCandidateJourney(addDays(appliedAt, 1), now);
+      const journey = simulateCandidateJourney(addDays(appliedAt, 1), activeUntil);
 
       candidates.push(
         `${candId},${req.id},${randomItem(SOURCES)},${formatDate(appliedAt)},${formatDate(firstContactAt)},${journey.finalStage},${formatDate(journey.stages[journey.stages.length - 1].enteredAt)},${journey.disposition},${journey.hiredAt ? formatDate(journey.hiredAt) : ''},${journey.offerExtendedAt ? formatDate(journey.offerExtendedAt) : ''},${journey.offerAcceptedAt ? formatDate(journey.offerAcceptedAt) : ''}`
@@ -404,6 +438,14 @@ const STAGE_TO_CANONICAL: Record<string, CanonicalStage> = {
   'Withdrawn': CanonicalStage.WITHDREW,
 };
 
+// The example data (utils/exampleData) writes its stages as canonical
+// stages (SCREEN, HM_SCREEN, FINAL...), which stand for themselves. The
+// generator's names hit the table.
+const CANONICAL_STAGES = new Set<string>(Object.values(CanonicalStage));
+function stageToCanonical(stage: string): CanonicalStage | null {
+  return STAGE_TO_CANONICAL[stage] ?? (CANONICAL_STAGES.has(stage) ? stage as CanonicalStage : null);
+}
+
 // Map disposition to canonical
 // DISPOSITION_TO_CANONICAL removed — was unused
 
@@ -547,7 +589,7 @@ export function generateDemoSnapshots(
           from_value: null,
           to_value: firstState.stage,
           from_canonical: null,
-          to_canonical: STAGE_TO_CANONICAL[firstState.stage] || null,
+          to_canonical: stageToCanonical(firstState.stage),
           event_at: firstSnapshot.snapshot_date,
           from_snapshot_id: null,
           to_snapshot_id: firstSnapshot.id,
@@ -581,8 +623,8 @@ export function generateDemoSnapshots(
 
     // Check for stage change
     if (prevState && prevState.stage !== currState.stage) {
-      const fromCanonical = STAGE_TO_CANONICAL[prevState.stage] || null;
-      const toCanonical = STAGE_TO_CANONICAL[currState.stage] || null;
+      const fromCanonical = stageToCanonical(prevState.stage);
+      const toCanonical = stageToCanonical(currState.stage);
 
       // Determine if this is a regression (going backwards)
       const fromIdx = FUNNEL_STAGES.findIndex(f => f.stage === prevState.stage);
@@ -632,7 +674,7 @@ export function generateDemoSnapshots(
         from_value: null,
         to_value: currState.stage,
         from_canonical: null,
-        to_canonical: STAGE_TO_CANONICAL[currState.stage] || null,
+        to_canonical: stageToCanonical(currState.stage),
         event_at: currSnapshot.snapshot_date,
         from_snapshot_id: prevSnapshot.id,
         to_snapshot_id: currSnapshot.id,

@@ -3,6 +3,8 @@
 import { helpText, isPanelHelp, type PanelHelp } from '../panelHelp';
 import { ROLE_PANEL_HELP, ROLE_PAGE_HELP } from '../pageHelp/views';
 import { CLOSE_TO_OFFER_HELP, ENTITY_PANEL_HELP, NEEDS_A_MOVE_HELP } from '../pageHelp/entities';
+import { FIRST_VISIT_FUNNEL_HELP } from '../pageHelp/admin';
+import { FIRST_VISIT_ROLES_HELP, commandCenterHelp } from '../pageHelp/commandCenter';
 import { MIN_SAMPLE } from '../../services/expectedHiresService';
 import { HELP_ARTICLES } from '../articles';
 
@@ -18,6 +20,8 @@ const ALL: Array<[string, PanelHelp]> = [
   ...Object.entries(ROLE_PANEL_HELP).map(([key, help]): [string, PanelHelp] => [key, typeof help === 'function' ? help(1.5) : help]),
   ['needsAMove', NEEDS_A_MOVE_HELP],
   ['closeToOffer', CLOSE_TO_OFFER_HELP],
+  ['firstVisitFunnel', FIRST_VISIT_FUNNEL_HELP],
+  ['firstVisitRoles', FIRST_VISIT_ROLES_HELP],
 ];
 
 describe.each(ALL)('%s help', (_key, help) => {
@@ -74,4 +78,8 @@ it('lists every role page panel in the help drawer, and in the Open req status a
   expect(ROLE_PAGE_HELP.panels.map(panel => panel.title)).toContain('Role history');
   const article = HELP_ARTICLES.find(a => a.id === 'page-open-req-status');
   expect(article?.sections.some(section => section.heading === 'Role page · Role history')).toBe(true);
+});
+
+it('puts the first visit\'s roles help in the Command Center help, in the same words', () => {
+  expect(commandCenterHelp(45).whatToLookFor.some(line => line.includes(helpText(FIRST_VISIT_ROLES_HELP)))).toBe(true);
 });

@@ -19,6 +19,7 @@ import { useEvidence } from './evidence';
 import { PanelTitle } from './HeadingsV2';
 import { SourceMixBars } from './SourceMixBars';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { OddsTrackRecord } from './OddsTrackRecord';
 import { PipelineApplicationsTable } from './PipelineApplicationsTable';
 import { scrollParentOf, scrollToTopWithin } from './common/scrollWithin';
 
@@ -33,7 +34,7 @@ const healthShading = {
 };
 
 export const pipelineMetricDescription: Record<PipelineMetric, string> = {
-  current: 'Each box shows the applications in a stage now and how many ever reached it. A box is the volume health of its own stage: green when the people in it alone are at least 80% likely to fill the remaining openings at historical rates, orange at 50–79%, red below 50%; once a later stage alone is enough, the stages before it show a check (covered: no more sourcing needed). An empty box is grey, except the first gap: the first empty stage with fewer than 1 person expected from the stage before (red). Grey when rates are unknown, or the role is paused or has nothing to fill. Stale chips count individual applications. The role’s coverage is the badge under the row. The line under a box is the pass-through rate to the next stage, coloured against your target where one is set; Exp marks a rate taken from other roles’ history. ≈ is how many of the people in the stage now are expected to reach the next one, adjusted for source and feedback where supported. Every mark opens its applications.',
+  current: 'Each box shows the applications in a stage now and how many ever reached it. A box is the volume health of its own stage: green when the people in it alone are at least 80% likely to fill the remaining openings at historical rates, orange at 50–79%, red below 50%; once a later stage alone looks like enough, the stages before it show a check (covered, if rates hold). An empty box is grey, except the first gap: the first empty stage with fewer than 1 person expected from the stage before (red). Grey when rates are unknown, or the role is paused or has nothing to fill. Stale chips count individual applications. The role’s coverage is the badge under the row. The line under a box is the pass-through rate to the next stage, coloured against your target where one is set; Exp marks a rate taken from other roles’ history. ≈ is how many of the people in the stage now are expected to reach the next one, adjusted for source and feedback where supported. Every mark opens its applications.',
   stale: 'Verified stage age exceeds the historical median × your workspace threshold. Future booked interviews are excluded. — means the stage-entry date is not verified yet, so staleness cannot be judged, not that activity is missing; + means at least this many.',
   recent: 'Unique applications first observed or explicitly re-entering a stage in the last 7 days. Repeat interviews do not inflate this count. With incomplete history, first observation may be later than the actual entry.',
   ever: 'Unique applications ever observed in each stage in the loaded history, including people who progressed or left. Missing history is not reconstructed.',
@@ -70,7 +71,7 @@ export function PipelineLegend({ className = '', brief = false, strip = false }:
   // The page's always-on key: three plain items. The rest is in "How to read this view".
   if (brief) return <ul aria-label="How to read the pipeline cells" className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground ${className}`}>
     <li className={item}><span aria-hidden="true" className={`${sample} rounded-md bg-muted/50 px-2 py-0.5 font-semibold text-foreground`}>3<span className="font-normal text-muted-foreground">/10</span></span>in stage now / ever reached</li>
-    <li className={item}><span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-sm ${healthShading.success}`} />green = enough to fill</li>
+    <li className={item}><span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-sm ${healthShading.success}`} />green = enough if rates hold</li>
     <li className={item}><span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-sm ${healthShading.danger}`} />red gap = nobody coming</li>
   </ul>;
   return <ul aria-label="How to read the pipeline cells" className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground ${className}`}>
@@ -78,7 +79,7 @@ export function PipelineLegend({ className = '', brief = false, strip = false }:
     <li className={item}><span aria-hidden="true" className={`${sample} inline-flex items-center gap-0.5`}><span className="h-px w-2.5 bg-current opacity-40" />33%<span className="h-px w-2.5 bg-current opacity-40" />›</span>moved to the next stage, coloured against target</li>
     {!compact && <li className={item}><span aria-hidden="true" className="shrink-0 text-xs font-medium tabular-nums text-foreground">≈2</span>expected at the next stage</li>}
     {!compact && <li className={item}><span aria-hidden="true" className={sample}>Exp</span>rate from other roles</li>}
-    <li className={item}><span aria-hidden="true" className="flex shrink-0 gap-0.5">{[healthShading.success, healthShading.warning, healthShading.danger, healthShading.neutral].map(shade => <span key={shade} className={`h-3 w-3 rounded-sm ${shade}`} />)}</span>box = its stage's volume: green enough to fill the role on its own · orange/red short · check: covered by a later stage · red gap: first empty stage with under 1 expected · grey not judged</li>
+    <li className={item}><span aria-hidden="true" className="flex shrink-0 gap-0.5">{[healthShading.success, healthShading.warning, healthShading.danger, healthShading.neutral].map(shade => <span key={shade} className={`h-3 w-3 rounded-sm ${shade}`} />)}</span>box = its stage's volume: green enough on its own if rates hold · orange/red short · check: covered by a later stage · red gap: first empty stage with under 1 expected · grey not judged</li>
     <li className={item}>role coverage is the badge under the row</li>
   </ul>;
 }
@@ -350,12 +351,15 @@ export function PipelineCells({ evidence, metric, onSelect, health, roleTitle, l
       ...(stage.key !== 'Other' ? [{ value: 'ever' as const, label: `Ever reached · ${stage.ever.length.toLocaleString()}` }] : []),
       ...(cohort === 'stale' ? [{ value: 'stale' as const, label: `Stale · ${stage.stale.length.toLocaleString()}` }] : cohort === 'recent' ? [{ value: 'recent' as const, label: `Added in 7 days · ${stage.recent.length.toLocaleString()}` }] : []),
     ];
+    const judged = signal?.covered?.volume ?? signal?.volume;
     const summary = <div className="space-y-3">
       {cohortOptions.length > 1 && <Segmented ariaLabel="Source mix cohort" size="sm" value={cohort} options={cohortOptions} onChange={value => openStage(stage, value, signal)} />}
       {cohort === 'ever' && rows.length > 0 && <OutcomeTally stage={stage} journeys={rows} />}
       {sections.length > 0
         ? <SourceMixBars sources={sections.map(section => ({ name: section.label, count: section.rows.length }))} total={rows.length} compact onSelect={name => { const target = document.querySelector<HTMLElement>(`[data-evidence-section="${CSS.escape(name)}"]`); if (!target) return; scrollToTopWithin(target, { behavior: 'smooth' }); target.focus({ preventScroll: true }); }} />
         : <p className="text-sm text-muted-foreground">No applications in this cohort.</p>}
+      {/* The box's colour is an estimate: how the same colour turned out before. */}
+      {!compact && judged && judged.health.tone !== 'neutral' && stage.current.length > 0 && <OddsTrackRecord box="stage" tone={judged.health.tone} lookup={lookup} />}
     </div>;
     return openEvidence({
       summary,
@@ -479,7 +483,7 @@ export function PipelineCells({ evidence, metric, onSelect, health, roleTitle, l
   const staleLabelFor = (stage: StageEvidence) => `${stage.stale.length} stale in ${stage.label}: see who and why`;
   const upcomingLabelFor = (stage: StageEvidence) => `${stage.scheduled} upcoming ${stage.scheduled === 1 ? 'interview' : 'interviews'} in ${stage.label}: see who, when and earlier scorecards`;
   const upcomingTitleFor = (stage: StageEvidence) => `${stage.scheduled} of ${stage.current.length} candidates have a recorded future interview in this or a later stage. The others are not necessarily interviewed or ready to progress.`;
-  const builtLine = coveringStage && !compact ? <p className="mt-2 text-xs font-medium text-success">Pipeline built: the {coveringStage.current.length.toLocaleString()} in {coveringStage.label} alone are enough to fill the role. No more sourcing needed upstream.</p> : null;
+  const builtLine = coveringStage && !compact ? <p className="mt-2 text-xs font-medium text-success">The {coveringStage.current.length.toLocaleString()} in {coveringStage.label} look like enough if rates hold. Keep sourcing until an offer is accepted.</p> : null;
   const coverage = (className: string) => displayMetric === 'current' && health && (health.tone === 'neutral'
     // Grey boxes already say "not assessed"; the legend names it once, so the
     // row keeps the words for the boxes' description and draws nothing.
@@ -633,10 +637,10 @@ export function PipelineEvidencePanel({ evidence, initialStage, initialMetric = 
       title: `Pipeline strength · ${strength === null ? 'more evidence needed' : `${strength} potential acceptances`}`,
       subtitle,
       description: `${projection.modeled.toLocaleString()} of ${counted(projection.active, 'active application', 'active applications')}${roleTitle ? ` for ${roleTitle}` : ''} modeled: ${(projection.sourceModeled ?? 0).toLocaleString()} on source-matched history, ${projection.feedbackModeled.toLocaleString()} on matching feedback. Accepted offers are left out.`,
-      summary: <ul className="space-y-2 text-sm text-foreground">
-        <li>{projection.fillProbability === null ? 'Chance of enough accepted offers for the remaining openings: not available.' : `Chance of enough accepted offers for the remaining openings: ${Math.round(projection.fillProbability * 100)}%, an uncalibrated planning estimate.`}</li>
+      summary: <><ul className="space-y-2 text-sm text-foreground">
+        <li>{projection.fillProbability === null ? 'Chance of enough accepted offers for the remaining openings: not available.' : `Chance of enough accepted offers for the remaining openings: ${Math.round(projection.fillProbability * 100)}%, a planning estimate.`}</li>
         {projection.arrivals.filter(item => item.eligible > 0).map(item => <li key={item.stage}>{PIPELINE_STAGES.find(known => known.key === item.stage)?.label}: {item.modeled === item.eligible ? `≈${item.expected.toFixed(1)} more expected to arrive from today's earlier-stage pipeline` : 'not enough history'}</li>)}
-      </ul>,
+      </ul>{projection.fillProbability !== null && <OddsTrackRecord box="role" tone={health?.tone} lookup={lookup} />}</>,
       sections: people.map(item => evidenceSection(item.key, item.label, item.current.map(journey => evidenceRowOf(journey.candidate, lookup, { at: journey.reached.get(item.key)?.first ?? null, stage: item.label })), 'Entered', 'source')),
       note: 'The rows are the active applications the estimate is made from, by the stage each is in now.',
       // The sections are the stages' current applications; say so if they do not add up to the count the estimate used.

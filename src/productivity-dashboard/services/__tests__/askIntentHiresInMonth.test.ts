@@ -7,7 +7,7 @@ const series = [
   { month: '2025-10', hires: 3 }, { month: '2025-11', hires: 4 }, { month: '2025-12', hires: 2 },
   { month: '2026-01', hires: 5 }, { month: '2026-02', hires: 6 }, { month: '2026-03', hires: 7 },
   { month: '2026-04', hires: 8 }, { month: '2026-05', hires: 9 }, { month: '2026-06', hires: 10 },
-  { month: '2026-07', hires: 11 }, { month: '2026-08', hires: 51 }, { month: '2026-09', hires: 1 },
+  { month: '2026-07', hires: 11 }, { month: '2026-08', hires: 12 }, { month: '2026-09', hires: 1 },
 ];
 
 const fp = { meta: {}, velocity: { hires_by_month: series, funnel: [] } } as unknown as AskFactPack;
@@ -42,9 +42,12 @@ describe('hiresInMonthHandler', () => {
   });
   it('answers with the month count and a citation into the series', () => {
     const r = hiresInMonthHandler.handler(fp, 'How many hires did we make in August 2026?');
-    expect(r.answer_markdown).toContain('**51 hires** started in August 2026 [1]');
-    expect(r.citations[0]).toMatchObject({ key_path: 'velocity.hires_by_month[10]', value: 51 });
-    expect(r.answer_markdown).toContain('Up 40 versus July 2026 (11) [2]');
+    // Hire dates, not start dates: the answer says hired.
+    expect(r.answer_markdown).toContain('**12 people hired** in August 2026 [1]');
+    expect(r.answer_markdown).not.toContain('started');
+    // A scalar path: the resolver drops a number cited against a whole month row.
+    expect(r.citations[0]).toMatchObject({ key_path: 'velocity.hires_by_month[10].hires', value: 12 });
+    expect(r.answer_markdown).toContain('Up 1 versus July 2026 (11) [2]');
   });
   it('says so when the month is outside the window', () => {
     const r = hiresInMonthHandler.handler(fp, 'hires in March 2024');
@@ -57,7 +60,7 @@ describe('hiresInMonthHandler', () => {
   });
   it('is reachable through handleDeterministicQuery with the query threaded through', () => {
     const r = handleDeterministicQuery('hires in 2026-05', fp);
-    expect(r.answer_markdown).toContain('**9 hires** started in May 2026');
+    expect(r.answer_markdown).toContain('**9 people hired** in May 2026');
   });
 });
 
@@ -91,14 +94,14 @@ describe('hiresInMonthHandler ranges', () => {
   });
   it('sums the months in the window and cites every month it summed', () => {
     // A total is not a value in hires_by_month, so citing one month for it
-    // pointed a reader at 10 when the answer said 72. Cite the months added.
+    // pointed a reader at 10 when the answer said 33. Cite the months added.
     const r = hiresInMonthHandler.handler(fp, 'How many hires did we make in the last 3 months?');
-    expect(r.answer_markdown).toContain('**72 hires** started in the last 3 months, the sum of the months below');
+    expect(r.answer_markdown).toContain('**33 people hired** in the last 3 months, the sum of the months below');
     expect(r.citations).toHaveLength(3);
     expect(r.citations.map(c => ({ key_path: c.key_path, value: c.value }))).toEqual([
-      { key_path: 'velocity.hires_by_month[8]', value: 10 },
-      { key_path: 'velocity.hires_by_month[9]', value: 11 },
-      { key_path: 'velocity.hires_by_month[10]', value: 51 },
+      { key_path: 'velocity.hires_by_month[8].hires', value: 10 },
+      { key_path: 'velocity.hires_by_month[9].hires', value: 11 },
+      { key_path: 'velocity.hires_by_month[10].hires', value: 12 },
     ]);
     expect(r.answer_markdown).toContain('| June 2026 | 10 [1] |');
   });
@@ -123,7 +126,7 @@ describe('hiresInMonthHandler ranges', () => {
       key_path: 'velocity.hires_windows.this_quarter_to_date.hires',
       value: total,
     });
-    expect(r.answer_markdown).toContain(`**${total} ${total === 1 ? 'hire' : 'hires'}** started in`);
+    expect(r.answer_markdown).toContain(`**${total} ${total === 1 ? 'person' : 'people'} hired** in`);
   });
   it('says so when part of the window is outside the series', () => {
     const r = hiresInMonthHandler.handler(fp, 'hires last year');

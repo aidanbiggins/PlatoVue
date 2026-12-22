@@ -17,6 +17,16 @@
       "memory": 3009,
       "includeFiles": "server/assistant.bundle.mjs"
     },
+    "api/weekly-digest-build.mjs": {
+      "maxDuration": 300,
+      "memory": 3009,
+      "includeFiles": "server/assistant.bundle.mjs"
+    },
+    "api/forecast-track-build.mjs": {
+      "maxDuration": 300,
+      "memory": 3009,
+      "includeFiles": "server/assistant.bundle.mjs"
+    },
     "api/talent-market.mjs": {
       "maxDuration": 30
     }

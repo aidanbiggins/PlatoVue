@@ -29,7 +29,7 @@ import { useOutreach, useOutreachSource } from '../../hooks/useOutreach';
 import { WEEKLY_OUTREACH_WINDOW, type WeeklyOutreachReport } from '../../services/weeklyOutreachLine';
 import { OutreachStripV2, OUTREACH_STRIP_WINDOW, topOfFunnelPack } from './outreach/OutreachStripV2';
 import { useWeeklyOutreach, weeklyOutreachEvidence } from './outreach/useWeeklyOutreach';
-import { saveActionState } from '../../services/actionQueueService';
+import { saveActionState, saveActionStateFor } from '../../services/actionQueueService';
 import { buildCommandCenterFactPack, evaluateSectionGates, isStaleAction, isUrgentAction } from '../../services/commandCenterService';
 import { makeActionableHMFilter, makeActionableRecruiterFilter } from '../../services/enrichment/selectors';
 import { buildExecReportFactPack, buildCapacitySummary } from '../../services/execReportService';
@@ -835,10 +835,13 @@ export function CommandCenterV2({ onNavigateToTab, isActive = true, atsConnected
   const [undoable, setUndoable] = useState<{ action: ActionItem; fromDetail: boolean } | null>(null);
   const undoableAction = undoable?.action ?? null;
   React.useEffect(() => { setUndoable(null); }, [datasetId]);
+  // Mark done and Undo save to the member's account (actionStateStore), so a
+  // done action stays done after sign-out, a sync, or on another device.
   const handleMarkActionDone = useCallback((actionId: string) => {
-    saveActionState(datasetId, actionId, 'DONE');
-    setActionUpdateCounter(c => c + 1);
     const action = openActions.find(a => a.action_id === actionId);
+    if (action) saveActionStateFor(datasetId, action, 'DONE');
+    else saveActionState(datasetId, actionId, 'DONE');
+    setActionUpdateCounter(c => c + 1);
     setUndoable(action ? { action, fromDetail: false } : null);
   }, [datasetId, openActions]);
 
@@ -891,7 +894,7 @@ export function CommandCenterV2({ onNavigateToTab, isActive = true, atsConnected
   }, [actionNavList]);
   const handleMarkSelectedActionDone = useCallback(() => {
     if (selectedAction) {
-      saveActionState(datasetId, selectedAction.action_id, 'DONE');
+      saveActionStateFor(datasetId, selectedAction, 'DONE');
       setActionUpdateCounter(c => c + 1);
       setUndoable({ action: selectedAction, fromDetail: true });
       const next = selectedActionIndex >= 0 ? actionNavList[selectedActionIndex + 1] : undefined;
@@ -903,7 +906,7 @@ export function CommandCenterV2({ onNavigateToTab, isActive = true, atsConnected
   // which had moved on to the next action, it goes back to the one undone.
   const handleUndoActionDone = useCallback(() => {
     if (!undoable) return;
-    saveActionState(datasetId, undoable.action.action_id, 'OPEN');
+    saveActionStateFor(datasetId, undoable.action, 'OPEN');
     setActionUpdateCounter(c => c + 1);
     if (undoable.fromDetail) setSelectedAction(current => (current ? undoable.action : current));
     setUndoable(null);

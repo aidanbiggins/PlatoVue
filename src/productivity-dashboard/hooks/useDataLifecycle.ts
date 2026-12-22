@@ -41,29 +41,20 @@ import { abortIcimsPersist } from './icimsAbort';
 import { buildImportedConfig } from '../services/importConfig';
 import type { LoadingProgress } from '../types';
 import { namespaceImport } from '../services/csvImportNamespace';
+import {
+  clearStoredImportSource,
+  forgetStaleExampleRecord,
+  getStoredImportSource,
+  isExampleData,
+  readExampleDataFlag,
+  setStoredImportSource,
+  writeExampleDataFlag,
+} from '../services/exampleDataFlag';
 
 /** How an upload treats the organization's earlier imported rows. */
 export interface CsvImportOptions {
   /** Delete the earlier imported rows first, so rows deleted in the ATS go away. */
   replace?: boolean;
-}
-
-// Helper to get/set import source from localStorage
-function getStoredImportSource(orgId: string): 'demo' | 'csv' | null {
-  try {
-    const stored = localStorage.getItem(`importSource_${orgId}`);
-    return stored === 'demo' || stored === 'csv' ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
-function setStoredImportSource(orgId: string, source: 'demo' | 'csv') {
-  try {
-    localStorage.setItem(`importSource_${orgId}`, source);
-  } catch {
-    // Ignore localStorage errors
-  }
 }
 
 /** Why a background refresh is running — only ever used in logs and guards. */
@@ -112,6 +103,9 @@ export function useDataLifecycle(
   filtersRef.current = state?.filters;
   const dataVersionRef = useRef<string | null>(state?.dataStore?.dataVersion ?? null);
   dataVersionRef.current = state?.dataStore?.dataVersion ?? null;
+  // Whether the rows on screen are shown as example data.
+  const shownDemoRef = useRef(state?.dataStore?.importSource === 'demo');
+  shownDemoRef.current = state?.dataStore?.importSource === 'demo';
   const importEpochRef = useRef(0);
   const importInFlightRef = useRef<symbol | null>(null);
   const clearInFlightRef = useRef<symbol | null>(null);
@@ -158,8 +152,19 @@ export function useDataLifecycle(
       dispatch({ type: 'SET_FRESHNESS', payload: { state: 'checking', checkedAt: null } });
       try {
         const started = Date.now();
-        const { raw, meta } = await fetchDashboardDataWithMeta(orgId, undefined, { windowDays: configRef.current?.dataWindowDays ?? null });
+        const [{ raw, meta }, serverDemo] = await Promise.all([
+          fetchDashboardDataWithMeta(orgId, undefined, { windowDays: configRef.current?.dataWindowDays ?? null }),
+          readExampleDataFlag(orgId),
+        ]);
         if (!stillCurrent()) return { success: true };
+        forgetStaleExampleRecord(orgId, serverDemo);
+        // The server's flag can differ from what the first paint showed (a
+        // saved copy from before another browser loaded or cleared example
+        // data): then the rows are rebuilt under the right label. A read that
+        // fails keeps the label on screen.
+        const isDemo = serverDemo === null
+          ? shownDemoRef.current || isExampleData(orgId, null)
+          : isExampleData(orgId, serverDemo);
 
         // A reconcile rewrote the cache from a full pull; it can drop rows the
         // tombstone triggers never saw, so it always rebuilds.
@@ -171,7 +176,7 @@ export function useDataLifecycle(
         const screenMatchesCache =
           !!base && !!meta.priorSyncMark && base.startsWith(`${meta.priorSyncMark}|`);
 
-        if (!forced && !meta.changed && screenMatchesCache) {
+        if (!forced && !meta.changed && screenMatchesCache && isDemo === shownDemoRef.current) {
           dispatch({ type: 'SET_FRESHNESS', payload: { state: 'fresh', checkedAt: new Date() } });
           console.log(`[Refresh] Up to date (${reason}, ${Date.now() - started}ms)`);
           return { success: true };
@@ -185,7 +190,6 @@ export function useDataLifecycle(
         }
 
         const cfg = configRef.current;
-        const isDemo = getStoredImportSource(orgId) === 'demo';
         const ingested = await ingestRows({ raw, orgId, isDemo, config: cfg }, controller.signal);
         if (!stillCurrent()) return { success: true };
 
@@ -400,12 +404,16 @@ export function useDataLifecycle(
           }
         };
 
-        const { raw, meta } = await fetchDashboardDataWithMeta(orgId!, onFetchProgress, { windowDays: effectiveConfig.dataWindowDays ?? null });
+        const [{ raw, meta }, serverDemo] = await Promise.all([
+          fetchDashboardDataWithMeta(orgId!, onFetchProgress, { windowDays: effectiveConfig.dataWindowDays ?? null }),
+          readExampleDataFlag(orgId!),
+        ]);
         if (isCancelled()) return;
+        forgetStaleExampleRecord(orgId!, serverDemo);
         if (raw.requisitions.length > 0) {
-          // Check if this org's data was originally demo data
-          const storedSource = getStoredImportSource(orgId!);
-          const isDemo = storedSource === 'demo';
+          // Example data by the server's flag, in any browser (or by this
+          // browser's own record when the server cannot say).
+          const isDemo = isExampleData(orgId!, serverDemo);
 
           if (typeof performance !== 'undefined' && performance.mark) {
             performance.mark('data-fetch-end');
@@ -568,10 +576,21 @@ export function useDataLifecycle(
         return { success: false, errors: result.criticalErrors };
       }
 
+      // What the organization holds now: example data by the server's flag
+      // (this browser's record when the server cannot say); else this
+      // browser's CSV mark.
+      const serverDemo = currentOrg?.id ? await readExampleDataFlag(currentOrg.id) : null;
+      if (!isCurrent()) return stopped();
+      if (currentOrg?.id) forgetStaleExampleRecord(currentOrg.id, serverDemo);
+      const priorSource = currentOrg?.id
+        ? (isExampleData(currentOrg.id, serverDemo) ? 'demo' : (getStoredImportSource(currentOrg.id) === 'csv' ? 'csv' : null))
+        : null;
+
       // A real import into an organization: replace its earlier imported rows
       // when the importer chose to, then give the new rows ids unique to the
       // organization unless its earlier CSV rows carry bare ids (adding to
       // those keeps their ids, so nothing duplicates). See csvImportNamespace.
+      let replaced = false;
       if (!isDemo && currentOrg?.id) {
         if (importOptions.replace) {
           if (await orgHasGreenhouseRows(currentOrg.id)) {
@@ -579,11 +598,16 @@ export function useDataLifecycle(
           }
           await clearAllData(currentOrg.id);
           // As Clear data does: the organization starts over, demo or not.
-          try { localStorage.removeItem(`importSource_${currentOrg.id}`); } catch {}
+          clearStoredImportSource(currentOrg.id);
+          if (await writeExampleDataFlag(currentOrg.id, false) === 'failed') {
+            // Saving real rows under the example mark would let a Greenhouse
+            // connect delete them as example data.
+            throw new Error('The earlier data was deleted (Replace my data), but its example-data mark could not be removed, so the file was not imported. Import the file again.');
+          }
+          replaced = true;
           if (!isCurrent()) return stopped();
         } else {
-          const previousSource = getStoredImportSource(currentOrg.id);
-          if (previousSource && previousSource !== 'csv') {
+          if (priorSource && priorSource !== 'csv') {
             throw new Error('Switching between demo and real data requires a separate organization, Replace my data, or an explicit Clear data action first. Nothing was deleted or imported.');
           }
         }
@@ -602,13 +626,30 @@ export function useDataLifecycle(
 
       // Persist to Supabase (including demo data so it survives org switches)
       if (currentOrg?.id) {
-        const previousSource = getStoredImportSource(currentOrg.id);
+        const previousSource = replaced ? null : priorSource;
         const currentSource = isDemo ? 'demo' : 'csv';
         if (previousSource && previousSource !== currentSource) {
           throw new Error('Switching between demo and real data requires a separate organization or an explicit Clear data action first. Nothing was deleted or imported.');
         }
         if (isDemo) {
           await assertDemoImportSafe(currentOrg.id, previousSource === 'demo');
+          if (!isCurrent()) return stopped();
+          // The server says this organization already holds example data
+          // (a load that stopped halfway, or an earlier one): replace it
+          // rather than stack a second set beside it. Only on the server's
+          // word, never this browser's alone.
+          if (serverDemo === true) {
+            await clearAllData(currentOrg.id);
+            if (!isCurrent()) return stopped();
+          }
+          // Marked before the rows are saved, so a save that fails halfway
+          // still leaves an organization known to hold example data, which a
+          // retry may replace. Rows saved without the mark would read as real
+          // data in every browser, so a mark that fails stops the load with
+          // nothing saved; before 133 ('unavailable') it goes ahead as before.
+          if (await writeExampleDataFlag(currentOrg.id, true) === 'failed') {
+            throw new Error('Could not mark this organization as holding example data, so nothing was saved. Try again.');
+          }
           if (!isCurrent()) return stopped();
         }
 
@@ -897,7 +938,10 @@ export function useDataLifecycle(
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
       await clearAllData(orgId, progress => { if (isCurrent()) onProgress?.(progress); });
-      try { localStorage.removeItem(`importSource_${orgId}`); } catch {}
+      clearStoredImportSource(orgId);
+      if (await writeExampleDataFlag(orgId, false) === 'failed') {
+        throw new Error('The data was deleted, but its example-data mark could not be removed. Choose Clear data again.');
+      }
       if (!isCurrent()) return { success: true };
       dispatch({ type: 'RESET' });
       dispatch({ type: 'SET_LOADING', payload: false });

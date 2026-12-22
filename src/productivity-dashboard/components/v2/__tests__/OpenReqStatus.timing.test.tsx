@@ -124,7 +124,7 @@ describe('pipeline metric in the URL', () => {
     const key = screen.getByRole('list', { name: 'How to read the pipeline cells', hidden: false });
     expect(within(key).getAllByRole('listitem').map(item => item.textContent)).toEqual([
       '3/10in stage now / ever reached',
-      'green = enough to fill',
+      'green = enough if rates hold',
       'red gap = nobody coming',
     ]);
   });

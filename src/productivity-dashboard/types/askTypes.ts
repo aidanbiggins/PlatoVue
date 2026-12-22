@@ -200,6 +200,12 @@ export interface BottleneckFactPack {
     breaches_by_owner_type: Record<string, number>;
     worst_stage: string | null;
     worst_owner_type: string | null;
+    /**
+     * The stage with the most waits past its SLA, counted over every stage
+     * the Bottlenecks page counts (its breach_counts), not only the five in
+     * top_stages. Null with no breach; absent on packs built before it was added.
+     */
+    most_breached_stage?: { stage: string; display_name: string; breach_count: number; sla_hours: number } | null;
   };
 
   /** Coverage status for gating */
@@ -212,6 +218,9 @@ export interface BottleneckFactPack {
 
   /** Deep link to bottleneck page */
   deep_link: '/diagnose/bottlenecks';
+
+  /** Still being measured (the browser's /ask adds it after first paint): its zeros are not counts yet. */
+  pending?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -468,6 +477,8 @@ export interface AskFactPack {
     /** False when the action queue was not supplied to the builder. */
     available?: boolean;
     unavailable_reason?: string;
+    /** Set when the queue was loaded and nothing is open in this scope. */
+    note?: string;
     top_p0: ActionSummary[];                 // Max 5
     top_p1: ActionSummary[];                 // Max 5
     by_owner_type: {
@@ -547,6 +558,44 @@ export interface AskFactPack {
 
   // BLUEPRINT: what Hiring Blueprint measured per role, enough to place a plan for any number of hires and any start date (absent until the benchmarks pass is ready)
   blueprint?: BlueprintPackSection;
+
+  // ATTENTION_ROLES: the open roles needing attention by the Open Req rules, the list the phone's Today shows (absent where the builder had no Open Req build)
+  attention_roles?: AttentionRolesPackSection;
+}
+
+/** One role needing attention, name-free: the role, why it is on the list, and its counts. */
+export interface AttentionRoleFact {
+  req_id: string;
+  /** Redacted as every req title in the pack is (redactReqTitle). */
+  req_title: string;
+  /**
+   * The Open Req findings that put the role on the list (no recorded stage
+   * movement, a stage longer than the historical comparison). The first is
+   * the role's top signal, the one its next step on Open Req Status leads
+   * with (openReqLeadSignal); the rest follow in the row's order.
+   */
+  signals: Array<{ id: string; title: string; count: number | null }>;
+  /** Weekday business days since the last recorded stage movement; null when unknown. */
+  business_days_without_movement: number | null;
+  /** Applications waiting past their stage's usual time with nothing booked (the list's second sort key). */
+  waiting: number;
+}
+
+/**
+ * The open roles needing attention (services/phoneBriefService attentionRoles):
+ * the exact list, order and cut of the phone's Today "Roles needing attention".
+ */
+export interface AttentionRolesPackSection {
+  available: boolean;
+  /** True while the browser's Open Req build has not answered: not counted yet, which is not none. */
+  pending?: boolean;
+  unavailable_reason?: string;
+  /** Open roles in scope: not paused, not review queues (the phone's "of N open roles"). */
+  open_roles: number;
+  /** Roles needing attention. */
+  count: number;
+  /** The first BRIEF_LIST_TOP of them, in the phone's order. */
+  top: AttentionRoleFact[];
 }
 
 /** One measured figure of a Blueprint role (a pass rate or the days between two steps). No row ids. */

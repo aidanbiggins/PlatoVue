@@ -10,12 +10,16 @@
  * `AssistantCanvas`, which shows the same thread the drawer does.
  */
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useSyncExternalStore } from 'react';
 import { useDashboard } from '../../hooks/useDashboardContext';
 import { useOutreach } from '../../hooks/useOutreach';
+import { useEntityBrief, type EntityScope } from '../../hooks/useEntityBrief';
+import { attentionRolesSection, withAttentionRolesSection } from '../../services/askAttentionRoles';
 import { buildHMFactTables, storeHMInterviews } from '../../services/hmFactTables';
 import { calculatePendingActions } from '../../services/hmMetricsEngine';
-import { loadManualActions } from '../../services/actionQueueService';
+import { generateUnifiedActionQueue } from '../../services/actionQueueService';
+import { getActionStatesVersion, subscribeActionStates } from '../../services/actionStateCache';
+import { paceActions } from '../../services/paceService';
 import { buildAnonymizationMaps, buildAskEvidenceLedger, buildSimpleBottlenecks, buildSimpleFactPack, withBlueprintSection, withBottleneckSection, withOutreachSection, type SimpleFactPackContext } from '../../services/askFactPackService';
 import { useForecastingBenchmarks } from '../../hooks/useForecastingBenchmarks';
 import { buildBlueprintSection } from '../../services/blueprint/blueprintSection';
@@ -37,6 +41,9 @@ import { Button, Notice } from '../common/controls';
 import { Download } from 'lucide-react';
 import { buildPackExport, downloadPackExport } from '../../services/askPackExport';
 
+/** Every open role in the master filters, as the phone's Today reads them. */
+const WHOLE_WORKSPACE: EntityScope = { kind: 'all' };
+
 interface AskPlatoVueV2Props {
   onNavigateToTab?: (tab: string, params?: Record<string, string>) => void;
 }
@@ -45,7 +52,6 @@ export function AskPlatoVueV2({ onNavigateToTab }: AskPlatoVueV2Props) {
   const { state, isAiEnabled, hiringDataStore, bookedKits } = useDashboard();
   // Filters an admin fixed for this member (member access).
   const locked = hasLockedFilters(readAccess(state.memberAccess)?.lockedFilters);
-  const [manualActions, setManualActions] = useState<ActionItem[]>([]);
 
   // Generate a stable dataset ID from import timestamp
   const datasetId = useMemo(() => {
@@ -56,16 +62,9 @@ export function AskPlatoVueV2({ onNavigateToTab }: AskPlatoVueV2Props) {
     return 'dataset_default';
   }, [state.dataStore.dataVersion, state.dataStore.lastImportAt]);
 
-  // Actions the user created elsewhere (Diagnose → scenarios) are part of what
-  // the pack reports, so the assistant knows what is already queued.
-  useEffect(() => {
-    const persisted = loadManualActions(datasetId);
-    if (persisted.length > 0) {
-      setManualActions(persisted);
-    }
-  }, [datasetId]);
-
-  // HM actions — use Worker-computed data when available
+  // HM actions — use Worker-computed data when available. Null while they are
+  // not known yet (the Worker is still running) or could not be worked out:
+  // the pack then says the queue is not loaded, never "no open actions".
   const hmActions = useMemo(() => {
     // Worker already computes pendingActions in Phase 9 (cc-data)
     if (state.ccWorkerData?.pendingActions) {
@@ -73,7 +72,7 @@ export function AskPlatoVueV2({ onNavigateToTab }: AskPlatoVueV2Props) {
     }
     // In production, wait for Worker to finish before falling back to main thread
     if (process.env.NODE_ENV === 'production' && !state.workerCCDone) {
-      return [];
+      return null;
     }
     // Dev mode or Worker completed without cc-data — fallback to main thread
     if (!state.dataStore.requisitions.length) return [];
@@ -93,42 +92,38 @@ export function AskPlatoVueV2({ onNavigateToTab }: AskPlatoVueV2Props) {
       );
       return calculatePendingActions(factTables, state.dataStore.users, DEFAULT_HM_RULES);
     } catch {
-      return [];
+      return null;
     }
   }, [state.ccWorkerData?.pendingActions, state.workerCCDone, state.dataStore, hiringDataStore, bookedKits]);
 
-  // Combine HM actions with manual actions for the pack's action queue
-  const existingActions = useMemo(() => {
-    // Convert HM pending actions to ActionItem format for deduplication
-    const hmActionItems: ActionItem[] = hmActions.map(action => ({
-      action_id: `hm_${action.hmUserId}_${action.reqId}_${action.actionType}`,
-      owner_type: 'HIRING_MANAGER',
-      owner_id: action.hmUserId,
-      owner_name: action.hmName,
-      req_id: action.reqId,
-      req_title: action.reqTitle,
-      action_type: action.actionType as any,
-      title: action.suggestedAction,
-      priority: action.daysOverdue > 3 ? 'P0' : action.daysOverdue > 0 ? 'P1' : 'P2',
-      due_in_days: -action.daysOverdue,
-      due_date: new Date(),
-      evidence: {
-        kpi_key: 'hm_latency',
-        explain_provider_key: 'hm_friction',
-        short_reason: `${action.daysOverdue}d overdue`,
-      },
-      recommended_steps: [],
-      created_at: new Date(),
-      status: 'OPEN',
-    }));
-    const all = [...hmActionItems, ...manualActions];
+  // The queue Command Center shows (useCommandCenterData), so a count here is
+  // its count and an empty queue is truly empty: HM actions, pace actions for
+  // people no HM action covers, the actions created elsewhere (Diagnose →
+  // scenarios), with this member's Mark done states applied. Undefined (not
+  // loaded) until the HM actions are known.
+  const actionStatesVersion = useSyncExternalStore(subscribeActionStates, getActionStatesVersion, getActionStatesVersion);
+  const workerPace = state.ccWorkerData?.pendingActions ? state.ccWorkerData.pace : undefined;
+  const existingActions = useMemo<ActionItem[] | undefined>(() => {
+    if (!hmActions) return undefined;
+    const { requisitions, users } = state.dataStore;
+    const covered = new Set(hmActions.map(a => a.candidateId).filter((id): id is string => !!id));
+    const all = generateUnifiedActionQueue({
+      hmActions,
+      explanations: new Map(),
+      requisitions,
+      users,
+      datasetId,
+      includeManualActions: true,
+      paceActions: paceActions(workerPace, requisitions, users, covered),
+    });
     // A member an admin fixed filters for: only actions on reqs inside them
     // (the worker's queue covers the whole organization).
     if (!locked) return all;
     const reqById = new Map(state.dataStore.requisitions.map(r => [r.req_id, r]));
     const anyTime = { ...state.filters, dateRange: { startDate: new Date(0), endDate: new Date(8.64e15) } };
     return all.filter(a => { const req = a.req_id ? reqById.get(a.req_id) : undefined; return !!req && reqMatchesFilters(req, anyTime); });
-  }, [hmActions, manualActions, locked, state.dataStore.requisitions, state.filters]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hmActions, workerPace, datasetId, actionStatesVersion, locked, state.dataStore.requisitions, state.dataStore.users, state.filters]);
 
   // The whole-dataset pass, without outreach: an outreach publish (a status
   // check, a sync) must not run it again. The bottleneck section (every stay
@@ -174,6 +169,13 @@ export function AskPlatoVueV2({ onNavigateToTab }: AskPlatoVueV2Props) {
   }, [benchmarks, state.dataStore.config, state.dataStore.lastImportAt]);
   const packWithBlueprint = useMemo(() => withBlueprintSection(packWithBottlenecks, blueprintSection), [packWithBottlenecks, blueprintSection]);
 
+  // The open roles needing attention, the phone's Today list: read off the
+  // brief the Open Req build worker answers, so no whole-dataset pass runs
+  // here. Until it answers the section says "still being worked out".
+  const { brief } = useEntityBrief(WHOLE_WORKSPACE);
+  const attentionSection = useMemo(() => (brief ? attentionRolesSection(brief) : null), [brief]);
+  const packWithAttention = useMemo(() => withAttentionRolesSection(packWithBlueprint, attentionSection), [packWithBlueprint, attentionSection]);
+
   // Juicebox outreach over the same date range, from the shared outreach
   // layer: the pack's outreach section is the summary every screen shows.
   // Merged on its own, labelled with the base pack's maps (rebuilt here from
@@ -190,8 +192,8 @@ export function AskPlatoVueV2({ onNavigateToTab }: AskPlatoVueV2Props) {
   // Topics on pages this member cannot open are closed (askAccess): recorded here, applied by the assistant.
   const memberAccess = readAccess(state.memberAccess);
   const factPack = useMemo(
-    () => withMemberAccess(outreachClosed ? packWithBlueprint : withCompanySection(withOutreachSection(packWithBlueprint, outreach, anonMaps), companies.summary), memberAccess),
-    [packWithBlueprint, outreach, anonMaps, outreachClosed, companies.summary, memberAccess],
+    () => withMemberAccess(outreachClosed ? packWithAttention : withCompanySection(withOutreachSection(packWithAttention, outreach, anonMaps), companies.summary), memberAccess),
+    [packWithAttention, outreach, anonMaps, outreachClosed, companies.summary, memberAccess],
   );
 
   // What opens the rows behind the pack's numbers. The ids are worked out on
@@ -218,7 +220,9 @@ export function AskPlatoVueV2({ onNavigateToTab }: AskPlatoVueV2Props) {
     requisitions: evReqs,
     users: evUsers,
     outreach: outreachClosed ? null : outreach,
-  }), [factPack, evReqs, evCandidates, evEvents, evUsers, state.hmFriction, state.filters, stageMapping, isAiEnabled, dataHealthScore, outreach, outreachClosed]);
+    // The attention roles' counts open the roles and applications of the brief they were read from.
+    attentionBrief: brief,
+  }), [factPack, evReqs, evCandidates, evEvents, evUsers, state.hmFriction, state.filters, stageMapping, isAiEnabled, dataHealthScore, outreach, outreachClosed, brief]);
 
   // The pack sends "Manager 342" to the model; the screen shows the person,
   // masked the same way as every other name when masking is on.

@@ -17,7 +17,7 @@ jest.mock('../../../hooks/useForecastingBenchmarks', () => ({ useForecastingBenc
 jest.mock('../../../hooks/useOutreach', () => ({ useOutreach: () => null }));
 jest.mock('../../../hooks/useCompanyOutreach', () => ({ useCompanyOutreach: () => ({ state: 'idle', summary: null, error: null, reload: () => undefined }) }));
 jest.mock('../../../contexts/DataMaskingContext', () => ({ useDataMasking: () => ({ mask: (value: string) => value }) }));
-jest.mock('../../../services/actionQueueService', () => ({ loadManualActions: () => [] }));
+jest.mock('../../../services/actionQueueService', () => ({ ...jest.requireActual('../../../services/actionQueueService'), loadManualActions: () => [] }));
 
 let mockExport: { ok: true; text: string; filename: string } | { ok: false; error: string } = { ok: true, text: '{}', filename: 'pack.json' };
 const mockDownload = jest.fn();

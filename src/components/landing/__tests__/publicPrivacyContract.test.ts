@@ -89,4 +89,12 @@ describe('the public policy and the Settings policy agree', () => {
     const sentence = 'If an admin turns on benchmark sharing, only aggregates (a median and a count across customers) are computed from your data, shown only when at least five organizations contribute, and never names, roles or candidates.';
     expect(source().includes(sentence)).toBe(true);
   });
+
+  it.each([
+    ['public page', publicPage],
+    ['Settings tab', settingsTab],
+  ])('%s says what the Monday email contains, word for word', (_name, source) => {
+    const sentence = 'Members of an organization with its own data get an email every Monday with the roles that need them, their open actions and what changed last week; it never carries candidate names, and each member can turn it off from the email or in Settings.';
+    expect(source().includes(sentence)).toBe(true);
+  });
 });

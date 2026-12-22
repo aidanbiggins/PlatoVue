@@ -1021,7 +1021,7 @@ Keep it under 100 words for Slack, 150 for email.`;
       channel,
       recipient_role: recipientRole,
       subject: channel === 'email' ? `Action needed: ${insight.title}` : undefined,
-      body: response.error ? `[Draft generation failed] ${insight.claim}` : response.content,
+      body: response.error || !response.content ? `[Draft generation failed] ${insight.claim}` : response.content,
       insight_context: `${insight.title}: ${insight.claim}`
     };
   } catch (error) {

@@ -345,7 +345,7 @@ export function keysToConfigs(
 function getDefaultModelForProvider(provider: AiProvider): string {
   const defaults: Record<AiProvider, string> = {
     openai: 'gpt-5.2',
-    anthropic: 'claude-sonnet-4-20250514',
+    anthropic: 'claude-sonnet-5-6',
     gemini: 'gemini-1.5-pro',
     openai_compatible: 'custom',
   };

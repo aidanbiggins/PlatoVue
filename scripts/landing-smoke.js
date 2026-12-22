@@ -54,14 +54,14 @@ function checkCSSContainsLandingStyles() {
   }
 
   // Read the main CSS file and check for landing page styles
-  const mainCss = fs.readFileSync(path.join(cssDir, cssFiles[0]), 'utf8');
+  const mainCss = fs.readFileSync(path.join(cssDir, cssFiles.find(f => /^main\..+\.css$/.test(f)) || cssFiles[0]), 'utf8');
 
   const checks = [
-    { name: 'Landing page class', pattern: /\.landing-page/ },
-    { name: 'Landing hero', pattern: /\.landing-hero/ },
-    { name: 'Landing CTA', pattern: /\.landing-cta-primary/ },
-    { name: 'Landing features', pattern: /\.landing-feature/ },
-    { name: 'Hero badge', pattern: /\.hero-badge/ },
+    { name: 'Landing page class', pattern: /\.lp[^a-z-]/ },
+    { name: 'Landing hero', pattern: /\.lp-h1[^a-z-]/ },
+    { name: 'Landing CTA', pattern: /\.brand-action[^a-z-]/ },
+    { name: 'Landing screens', pattern: /\.lp-pane[^a-z-]/ },
+    { name: 'Landing container', pattern: /\.lp-container[^a-z-]/ },
     { name: 'Focus-visible styles', pattern: /focus-visible/ }
   ];
 
@@ -99,6 +99,7 @@ function checkJSBundle() {
     { name: 'Hero headline', pattern: /Your ATS holds your records\./ },
     { name: 'Hero sources line', pattern: /Live sync with Greenhouse today\./ },
     { name: 'Get started free CTA', pattern: /Get started free/ },
+    { name: 'Open source notice', pattern: /Use it at your own risk/ },
     { name: 'Sign-up path', pattern: /\/login\?mode=signup/ }
   ];
 

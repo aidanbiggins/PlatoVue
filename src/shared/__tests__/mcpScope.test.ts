@@ -86,7 +86,7 @@ describe('people', () => {
 
   test('a recruiter named as a hiring manager is an error, not a silent cross', () => {
     const result = resolveScope({ hiring_managers: ['Ana Ruiz'] }, ctx());
-    expect(result).toEqual({ ok: false, error: '"Ana Ruiz" is not a hiring manager in PlatoVue.' });
+    expect(result).toEqual({ ok: false, error: '"Ana Ruiz" is not a hiring manager in PlatoVue.', code: 'unknown_person', param: 'hiring_managers' });
   });
 
   test('a name shared by two people is an error that asks for an email or id', () => {
@@ -98,11 +98,11 @@ describe('people', () => {
 
   test('an unknown name is an error; suggestions only when people names are on', () => {
     const off = resolveScope({ hiring_managers: ['Odile Whitfeld'] }, ctx());
-    expect(off).toEqual({ ok: false, error: 'No hiring manager matched "Odile Whitfeld". Turn on people names under Settings → Organization to see suggestions.' });
+    expect(off).toEqual({ ok: false, error: 'No hiring manager matched "Odile Whitfeld". Turn on people names under Settings → Organization to see suggestions.', code: 'unknown_person', param: 'hiring_managers' });
     const on = resolveScope({ hiring_managers: ['Odile Whitfeld'] }, ctx({ showPeopleNames: true }));
-    expect(on).toEqual({ ok: false, error: 'No hiring manager matched "Odile Whitfeld". Closest: Odile Whitfield' });
+    expect(on).toEqual({ ok: false, error: 'No hiring manager matched "Odile Whitfeld". Closest: Odile Whitfield', code: 'unknown_person', param: 'hiring_managers' });
     const nothingClose = resolveScope({ recruiters: ['Zzzzzzzzz Qqqqq'] }, ctx({ showPeopleNames: true }));
-    expect(nothingClose).toEqual({ ok: false, error: 'No recruiter matched "Zzzzzzzzz Qqqqq".' });
+    expect(nothingClose).toEqual({ ok: false, error: 'No recruiter matched "Zzzzzzzzz Qqqqq".', code: 'unknown_person', param: 'recruiters' });
   });
 
   test('the echo carries ids and anonymized labels; names only when the setting is on', () => {
@@ -135,7 +135,7 @@ describe('include_reports', () => {
 
   test('a manager not in the chart is an error; the error names them only when names are on', () => {
     const off = resolveScope({ hiring_managers: ['pat1@acme.test'], include_reports: true }, ctx());
-    expect(off).toEqual({ ok: false, error: 'That manager is not in the organization chart, so include_reports cannot follow their reporting line.' });
+    expect(off).toEqual({ ok: false, error: 'That manager is not in the organization chart, so include_reports cannot follow their reporting line.', code: 'not_in_org_chart', param: 'include_reports' });
     const on = resolveScope({ hiring_managers: ['pat1@acme.test'], include_reports: true }, ctx({ showPeopleNames: true }));
     expect(on.ok).toBe(false);
     if (!on.ok) expect(on.error).toMatch(/"pat1@acme.test" is not in the organization chart/);
@@ -161,7 +161,7 @@ describe('departments and requisitions', () => {
   test('mixing departments and cost centers, or an unknown department, is an error', () => {
     expect(resolveScope({ departments: ['Northstar', 'CC-77'] }, ctx()).ok).toBe(false);
     const unknown = resolveScope({ departments: ['Nrthstar'] }, ctx());
-    expect(unknown).toEqual({ ok: false, error: 'No department or cost center matched "Nrthstar". Closest: Northstar' });
+    expect(unknown).toEqual({ ok: false, error: 'No department or cost center matched "Nrthstar". Closest: Northstar', code: 'unknown_department', param: 'departments' });
   });
 
   test('req_ids resolve by req_id, bare job number, JR number, raw requisition id or raw job id', () => {

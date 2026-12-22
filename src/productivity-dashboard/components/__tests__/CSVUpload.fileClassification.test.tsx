@@ -294,10 +294,10 @@ describe('CSVUpload file list', () => {
     expect(screen.queryByTestId('first-run-heading')).toBeNull();
   });
 
-  it('says what each demo loads, from the generators (Settings keeps both loaders)', () => {
+  it('says what each demo loads (Settings keeps both loaders)', () => {
     render(<CSVUpload {...props} variant="settings" />);
     expect(screen.getByText('Named recruiters and hiring managers with set traits and planted patterns to find; the next step shows its size before it loads.')).toBeTruthy();
-    expect(screen.getByText('40 reqs, about 480 candidates, 6 recruiters and 10 hiring managers, loaded at once.')).toBeTruthy();
+    expect(screen.getByText('Tallowbrook, a made-up company: 38 roles (6 open), 902 candidates and 4 recruiters, loaded at once.')).toBeTruthy();
   });
 
   it('in Settings, offers Greenhouse as the other way in until it is connected', () => {

@@ -941,6 +941,7 @@ function buildExplainSummaries(
 
 const ACTIONS_NOT_LOADED =
   'The action queue was not supplied to this Fact Pack, so no action counts are available.';
+const ACTIONS_NONE_OPEN = 'There are no open actions in this scope.';
 
 /** Anonymized action rows + counts, shared by both builders. */
 function buildActionSections(
@@ -991,6 +992,8 @@ function buildActionSections(
   return {
     actions: {
       available: true,
+      // Loaded and empty is an answer of its own, not "not loaded".
+      ...(openActions.length === 0 ? { note: ACTIONS_NONE_OPEN } : {}),
       top_p0: p0Actions.slice(0, MAX_TOP_ACTIONS).map(toSummary),
       top_p1: p1Actions.slice(0, MAX_TOP_ACTIONS).map(toSummary),
       by_owner_type: {
@@ -1019,7 +1022,9 @@ interface VelocitySink {
 function buildVelocityData(
   cohort: FactPackCohort,
   stageMapping: StageMappingConfig,
-  sink?: VelocitySink
+  sink?: VelocitySink,
+  /** The pack's clock: the months run back from it, so a server pack's months follow its `as_of`. */
+  now: Date = new Date()
 ): AskFactPack['velocity'] {
   const { candidates, events, filters } = cohort;
 
@@ -1136,7 +1141,6 @@ function buildVelocityData(
   // Hires per month for the last 12 months, so "how many hires in August"
   // is answerable from the pack. Real hire dates only (isEffectiveHire).
   const byMonth = new Map<string, number>();
-  const now = new Date();
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     byMonth.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, 0);
@@ -1730,6 +1734,24 @@ function buildBottleneckData(input: {
     }
   });
 
+  // The stage with the most waits past SLA, over every stage the page counts
+  // (breach_counts): a stage outside the five ranked below, or one with too
+  // few stays to be ranked, can still have the most. A tie goes to the stage
+  // the page ranks higher.
+  const pageRank = (key: string) => {
+    const i = bottleneckSummary.top_stages.findIndex(s => s.stage_key === key);
+    return i < 0 ? Number.POSITIVE_INFINITY : i;
+  };
+  let mostBreached: { stage: string; display_name: string; breach_count: number; sla_hours: number } | null = null;
+  for (const [stageKey, count] of Object.entries(bottleneckSummary.breach_counts)) {
+    const policy = slaPolicies.find(p => p.stage_key === stageKey);
+    if (!policy || count <= 0) continue;
+    if (!mostBreached || count > mostBreached.breach_count
+      || (count === mostBreached.breach_count && pageRank(stageKey) < pageRank(mostBreached.stage))) {
+      mostBreached = { stage: stageKey, display_name: policy.display_name, breach_count: count, sla_hours: policy.sla_hours };
+    }
+  }
+
   return {
     available: true,
     // A stage is ranked only against a policy it has, so every top stage has its SLA.
@@ -1750,6 +1772,7 @@ function buildBottleneckData(input: {
       breaches_by_owner_type: bottleneckSummary.breach_by_owner_type,
       worst_stage: bottleneckSummary.top_stages[0]?.stage_key ?? null,
       worst_owner_type: worstOwnerType,
+      most_breached_stage: mostBreached,
     },
     coverage: coverageOut,
     deep_link: '/diagnose/bottlenecks',
@@ -1897,6 +1920,7 @@ const PENDING_BOTTLENECKS: BottleneckFactPack = {
   summary: { total_breaches: 0, total_breach_hours: 0, breaches_by_owner_type: {}, worst_stage: null, worst_owner_type: null },
   coverage: { is_sufficient: false, snapshot_count: 0, day_span: 0, coverage_percent: 0 },
   deep_link: '/diagnose/bottlenecks',
+  pending: true,
 };
 
 /** The filters and the one cohort a simple pack (and its evidence ledger) is computed over. */
@@ -2102,7 +2126,7 @@ export function buildSimpleFactPack(context: SimpleFactPackContext): AskFactPack
       },
     },
     forecast: buildForecastData(cohort.requisitions, cohort.candidates, []),
-    velocity: buildVelocityData(cohort, stageMapping),
+    velocity: buildVelocityData(cohort, stageMapping, undefined, now),
     sources: buildSourceData(cohort.candidates, metricFilters),
     capacity: buildCapacityData(users, cohort.requisitions),
     recruiter_performance: buildRecruiterPerformanceData(users, cohort, anonMaps),
@@ -2242,7 +2266,7 @@ export function buildAskEvidenceLedger(context: SimpleFactPackContext): AskEvide
   const accept = calculateAcceptRate(cohort.candidates, metricFilters);
   const health = computeReqHealth(cohort, now);
   const velocitySink: VelocitySink = { reached: new Map(), hiresByMonth: new Map() };
-  buildVelocityData(cohort, context.stageMapping ?? DEFAULT_CONFIG.stageMapping, velocitySink);
+  buildVelocityData(cohort, context.stageMapping ?? DEFAULT_CONFIG.stageMapping, velocitySink, now);
   const sourceSink: SourceSink = { candidates: new Map(), hires: new Map() };
   buildSourceData(cohort.candidates, metricFilters, sourceSink);
 

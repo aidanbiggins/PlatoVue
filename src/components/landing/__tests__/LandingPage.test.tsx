@@ -133,7 +133,7 @@ it('keeps the skeleton when a demo fails, and the rest of the page stands', asyn
 
 it('says the three trust lines', async () => {
   await showLanding();
-  for (const line of ['Tap or click a count to see the records behind it.', 'A missing date shows as N/A. We never fill one in.', 'Candidate names never go to AI tools, shared links, or downloads.']) {
+  for (const line of ['Tap or click a count to see the records behind it.', 'A missing date shows as N/A. We never fill one in.', 'PlatoVue never adds candidate names to AI requests, shared links, or downloads.']) {
     expect(screen.getByText(line)).toBeTruthy();
   }
 });
@@ -145,6 +145,19 @@ it('links About and Privacy, no Terms, and credits Greenhouse once', async () =>
   expect(within(footer).getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
   expect(screen.queryByRole('link', { name: /terms/i })).toBeNull();
   expect(view.container.textContent!.split(TRADEMARK).length - 1).toBe(1);
+});
+
+it('says it is open source and used at your own risk: above the headline, in its own section with the code and license, and in the footer', async () => {
+  const view = await showLanding();
+  expect(screen.getByRole('link', { name: 'Open source · Use at your own risk' }).getAttribute('href')).toBe('#open-source');
+  const section = view.container.querySelector('#open-source') as HTMLElement;
+  expect(within(section).getByRole('heading', { level: 2 }).textContent).toBe('Open source. Use it at your own risk.');
+  expect(within(section).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['No support', 'No guarantees', 'You decide what to connect']);
+  const code = within(section).getByRole('link', { name: 'See the code on GitHub' });
+  expect(code.getAttribute('href')).toBe('https://github.com/aidanbiggins/PlatoVue');
+  expect(code.getAttribute('rel')).toBe('noopener noreferrer');
+  expect(within(section).getByRole('link', { name: 'Read the MIT license' }).getAttribute('href')).toBe('https://github.com/aidanbiggins/PlatoVue/blob/main/LICENSE');
+  expect(within(view.container.querySelector('footer') as HTMLElement).getByText(/no support and no guarantees/)).toBeTruthy();
 });
 
 it('has no section links in the bar across the top', async () => {

@@ -17,7 +17,9 @@ export const STARTER_QUESTIONS: StarterQuestion[] = [
   { category: 'Health', question: "What needs attention this week?" },
   { category: 'Health', question: 'What are my top risks?' },
   { category: 'Actions', question: 'What actions should I take today?' },
-  { category: 'Metrics', question: 'What is driving time to offer?' },
+  // Not "What is driving time to offer?": no pack carries the explain
+  // drivers it needs, so with no AI key it could only say "not supplied".
+  { category: 'Metrics', question: 'What is our median time to fill?' },
   { category: 'Metrics', question: 'Which hiring managers are slowest to give feedback?' },
   { category: 'Pipeline', question: 'Which reqs are stalled?' },
   { category: 'Pipeline', question: 'What is my forecast gap?' },

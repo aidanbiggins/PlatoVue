@@ -14,11 +14,11 @@
  * carry ids only, and nothing below copies them into a result.
  */
 
-import { endOfWeek, format, startOfWeek, subWeeks } from 'date-fns';
+import { eachWeekOfInterval, endOfWeek, format, startOfWeek, subWeeks } from 'date-fns';
 import { CanonicalStage, RequisitionStatus } from '../productivity-dashboard/types/entities';
 import type { Candidate, Event, Requisition, User } from '../productivity-dashboard/types/entities';
 import type { DashboardConfig } from '../productivity-dashboard/types/config';
-import type { MetricFilters } from '../productivity-dashboard/types/metrics';
+import type { DateRange, MetricFilters } from '../productivity-dashboard/types/metrics';
 import type { AskFactPack } from '../productivity-dashboard/types/askTypes';
 import { ReqHealthStatus } from '../productivity-dashboard/types/dataHygieneTypes';
 import { buildSimpleFactPack, checkFactPackForPII } from '../productivity-dashboard/services/askFactPackService';
@@ -38,6 +38,8 @@ import type { PayLookup, ReqBand } from './payRows';
 import { calendarDays } from './calendarDays';
 import { isOutstandingOffer } from '../productivity-dashboard/services/outstandingOffersService';
 import { getNormalizedSource, isEffectiveHire } from '../productivity-dashboard/services/enrichment/selectors';
+import type { ActionItem } from '../productivity-dashboard/types/actionTypes';
+import { actionQueueFromRows, actionsInScope } from './actionQueueFromRows';
 
 /** What the resolver produces (src/shared/mcpScope.ts ResolvedScope satisfies this structurally). */
 export interface ScopeLike {
@@ -93,16 +95,50 @@ export interface FilteredPackOptions {
 }
 
 /**
+ * The organization's queue per rows, clock and timezone (day counts follow
+ * withTimezone's TZ): a warm snapshot answers many filtered calls with one build.
+ */
+const QUEUE_CACHE = new WeakMap<Event[], { requisitions: Requisition[]; config: DashboardConfig; asOfMs: number; tz: string; queue: ActionItem[] }>();
+const activeTimezone = (): string => (typeof process !== 'undefined' && process.env ? process.env.TZ ?? '' : '');
+
+/**
+ * The Command Center's action queue for the organization (no done states:
+ * those are each member's own), cut to the requisitions in scope the way the
+ * Command Center cuts it. Built over every row, never the req_ids cut, so
+ * pace keeps the organization's own hires as its yardstick. A failure leaves
+ * the pack's actions section unavailable, never a wrong zero.
+ */
+function scopedActionQueue(rows: QueryRows, scopedRequisitions: Requisition[], filters: MetricFilters, now: Date): ActionItem[] | undefined {
+  let queue: ActionItem[];
+  const tz = activeTimezone();
+  const kept = QUEUE_CACHE.get(rows.events);
+  if (kept && kept.requisitions === rows.requisitions && kept.config === rows.config && kept.asOfMs === now.getTime() && kept.tz === tz) {
+    queue = kept.queue;
+  } else {
+    try {
+      queue = actionQueueFromRows(rows, now);
+    } catch (err) {
+      console.error('[mcpQueries] action queue failed:', err instanceof Error ? err.message : err);
+      return undefined;
+    }
+    QUEUE_CACHE.set(rows.events, { requisitions: rows.requisitions, config: rows.config, asOfMs: now.getTime(), tz, queue });
+  }
+  return actionsInScope(queue, scopedRequisitions, filters);
+}
+
+/**
  * The Ask fact pack over the scoped rows with the resolved filters. The pack
  * applies recruiter, hiring manager (reqs via openReqManagerIds), function,
  * business unit, cost center and region filters itself through
  * reqMatchesMetricFilters / candidateMatchesMetricFilters; nothing is
- * pre-filtered here except the req_ids cut.
+ * pre-filtered here except the req_ids cut. The action queue is the
+ * organization's, cut to the requisitions in scope (scopedActionQueue).
  */
 export function filteredPack(rows: QueryRows, scope: ScopeLike, options: FilteredPackOptions): { pack: AskFactPack; violations: string[] } {
   const scoped = scopeRows(rows, scope);
   const { requisitions, candidates, events, users, config } = scoped;
   const filters: MetricFilters = { ...scope.filters, useWeighted: false, normalizeByLoad: false };
+  const actionQueue = scopedActionQueue(rows, requisitions, filters, options.now);
   // Interviews held by the org's rule; the kits ever booked come from every
   // event, not the req cut (a kit booked on another req is still booked).
   const hmFriction = calculateHMFrictionMetrics(requisitions, events, users, filters, config, candidates, {
@@ -122,6 +158,7 @@ export function filteredPack(rows: QueryRows, scope: ScopeLike, options: Filtere
     hmFriction,
     stageMapping: config.stageMapping,
     slaPolicies: config.slaPolicies,
+    actionQueue,
     filters: {
       dateRange: filters.dateRange,
       dateRangePreset: options.dateRangePreset,
@@ -178,17 +215,39 @@ export interface FunnelWeeklyResult {
 
 export interface FunnelWeeklyOptions {
   weeks?: number;
+  /**
+   * The caller's dates (the zoned day bounds resolveScope made from start_date
+   * and end_date). When given they choose the weeks and `weeks` is ignored.
+   */
+  range?: DateRange;
   groupBy?: FunnelGroupBy;
   now: Date;
 }
 
 const dateKey = (d: Date) => format(d, 'yyyy-MM-dd');
 
-/** The window pipelineReviewService.windowFilter uses: the last `weeks` Monday-start weeks up to now. */
-function funnelFilters(scope: ScopeLike, weeks: number, now: Date): MetricFilters {
+/**
+ * The funnel's window. Without dates: the window pipelineReviewService.windowFilter
+ * uses, the last `weeks` Monday-start weeks up to now. With dates: the Monday
+ * weeks that cover the range, counted back from its end (the end's week runs
+ * to Sunday, never past now). `weeks` is 0 when the range starts after now.
+ */
+export function funnelWindow(options: Pick<FunnelWeeklyOptions, 'weeks' | 'range' | 'now'>): { startDate: Date; endDate: Date; weeks: number } {
+  const { now, range } = options;
+  if (range) {
+    const startDate = startOfWeek(range.startDate);
+    const endDate = new Date(Math.min(endOfWeek(range.endDate).getTime(), now.getTime()));
+    if (startDate.getTime() > endDate.getTime()) return { startDate, endDate, weeks: 0 };
+    return { startDate, endDate, weeks: eachWeekOfInterval({ start: startDate, end: endDate }).length };
+  }
+  const weeks = Math.max(1, Math.min(104, Math.floor(options.weeks ?? 6)));
+  return { startDate: startOfWeek(subWeeks(now, weeks - 1)), endDate: now, weeks };
+}
+
+function funnelFilters(scope: ScopeLike, window: { startDate: Date; endDate: Date }): MetricFilters {
   return {
     ...scope.filters,
-    dateRange: { startDate: startOfWeek(subWeeks(now, weeks - 1)), endDate: now },
+    dateRange: { startDate: window.startDate, endDate: window.endDate },
     useWeighted: false,
     normalizeByLoad: false,
   };
@@ -257,16 +316,17 @@ function funnelRows(rows: QueryRows, filter: MetricFilters, allEvents: Event[], 
  * managers appears under both) or per department (`function`).
  */
 export function funnelWeekly(rows: QueryRows, scope: ScopeLike, options: FunnelWeeklyOptions): FunnelWeeklyResult {
-  const weeks = Math.max(1, Math.min(104, Math.floor(options.weeks ?? 6)));
+  const window = funnelWindow(options);
+  const weeks = window.weeks;
   const groupBy = options.groupBy ?? 'none';
   const scoped = scopeRows(rows, scope);
-  const filter = funnelFilters(scope, weeks, options.now);
+  const filter = funnelFilters(scope, window);
   const result: FunnelWeeklyResult = {
-    weeks: funnelRows(scoped, filter, rows.events, options.now),
+    weeks: weeks > 0 ? funnelRows(scoped, filter, rows.events, options.now) : [],
     definitions: funnelDefinitions,
     window: { start: dateKey(filter.dateRange.startDate), end: dateKey(filter.dateRange.endDate), weeks },
   };
-  if (groupBy === 'none') return result;
+  if (groupBy === 'none' || weeks === 0) return result;
 
   const inScope = scoped.requisitions.filter(req => reqMatchesMetricFilters(req, filter));
   const groups = new Map<string, Set<string>>();

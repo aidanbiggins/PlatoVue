@@ -138,8 +138,8 @@ function fakeSupabase(db) {
       };
       const q = {
         select() { return q; }, eq(c, v) { state.filters.push(['eq', c, v]); return q; }, in(c, v) { state.filters.push(['in', c, v]); return q; },
-        order() { return q; }, range() { return q; }, maybeSingle: async () => (table === 'member_access' && db.member_access_error ? { data: null, error: { message: 'boom' } } : { data: rows()[0] || null, error: null }),
-        then(resolve) { return resolve({ data: rows(), error: null }); },
+        order() { return q; }, range() { return q; }, maybeSingle: async () => (db.failReads?.[table] ? { data: null, error: { message: db.failReads[table] } } : table === 'member_access' && db.member_access_error ? { data: null, error: { message: 'boom' } } : { data: rows()[0] || null, error: null }),
+        then(resolve) { return resolve(db.failReads?.[table] ? { data: null, error: { message: db.failReads[table] } } : { data: rows(), error: null }); },
         insert: async (list) => { (db[table] ||= []).push(...list); calls.inserts = (calls.inserts || []).concat(list.map(r => ({ table, ...r }))); return { data: null, error: null }; },
       };
       return q;
@@ -158,10 +158,10 @@ function dbFor({ showNames = false, timezone = 'UTC', chart = ORG_CHART, pay = t
   };
 }
 
-async function call(db, name, args) {
+async function call(db, name, args, { withBundle = bundle, log = () => {} } = {}) {
   snapshotModule.resetWarmSnapshots();
   const supabase = fakeSupabase(db);
-  const handler = serverModule.createHandler({ env, jwks: keys.jwks, createClient: async () => supabase, loadBundle: async () => bundle, log: () => {} });
+  const handler = serverModule.createHandler({ env, jwks: keys.jwks, createClient: async () => supabase, loadBundle: async () => withBundle, log });
   const response = await handler(new Request('https://app.platovue.com/api/mcp', {
     method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${await token()}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
@@ -272,6 +272,45 @@ test('get_funnel_weekly counts stage entries per Monday week; the Sunday-evening
   assert.ok(grouped.payload.definitions.held && grouped.payload.definitions.recruiter_screens_held, 'the held columns are defined');
 });
 
+test('get_funnel_weekly honours start_date and end_date: the Monday weeks that cover them, counted by hand', async () => {
+  // Wednesday Sep 23 to Thursday Oct 1 covers the weeks of Sep 21 and Sep 28.
+  const { isError, payload, raw, supabase } = await call(dbFor(), 'get_funnel_weekly', { start_date: '2026-09-23', end_date: '2026-10-01' });
+  assert.equal(isError, false, raw);
+  assert.deepEqual(payload.window, { start: '2026-09-21', end: '2026-10-04', weeks: 2 });
+  assert.deepEqual(payload.filter_context.date_range, { start: '2026-09-23', end: '2026-10-01' }, 'the dates asked for are echoed');
+  assert.deepEqual(payload.weeks.map(w => w.week_start), ['2026-09-21', '2026-09-28']);
+  const [w1, w2] = payload.weeks;
+  // Week of Sep 21: c3 screen (22nd), c6 HM screen (26th), c5's offer accepted (25th; extended Sunday the 20th, the week before).
+  assert.deepEqual(
+    [w1.recruiter_screens, w1.hm_screens, w1.onsites, w1.offers_extended, w1.offers_accepted, w1.starts, w1.partial],
+    [1, 1, 0, 0, 1, 0, false]);
+  // Week of Sep 28: screens for c1, c8 (29th), c2, c7 (30th), c4 (Oct 1); c9's offer (28th).
+  assert.deepEqual(
+    [w2.recruiter_screens, w2.hm_screens, w2.onsites, w2.offers_extended, w2.offers_accepted, w2.starts, w2.partial],
+    [5, 0, 0, 1, 0, 0, false]);
+  assert.equal(supabase.calls.rpcs.filter(r => r.name === 'mcp_record_call').length, 1);
+
+  const both = await call(dbFor(), 'get_funnel_weekly', { weeks: 4, start_date: '2026-09-23', end_date: '2026-10-01' });
+  assert.equal(both.isError, true);
+  assert.match(both.payload.error, /weeks/);
+  assert.match(both.payload.error, /start_date\/end_date/);
+  assert.ok(!both.supabase.calls.rpcs.some(r => r.name === 'mcp_record_call'), 'refused before any answer');
+
+  // Dates from a saved view count too, and still cannot be mixed with weeks.
+  const db = dbFor();
+  await call(db, 'save_view', { name: 'team-west', departments: ['Engineering'], start_date: '2026-09-23', end_date: '2026-10-01' });
+  const viewed = await call(db, 'get_funnel_weekly', { view: 'team-west' });
+  assert.equal(viewed.isError, false, viewed.raw);
+  assert.equal(viewed.payload.window.start, '2026-09-21');
+  const viewWeeks = await call(db, 'get_funnel_weekly', { view: 'team-west', weeks: 3 });
+  assert.equal(viewWeeks.isError, true);
+  assert.match(viewWeeks.payload.error, /saved view/);
+
+  const future = await call(dbFor(), 'get_funnel_weekly', { start_date: '2026-11-02', end_date: '2026-11-08' });
+  assert.equal(future.isError, true);
+  assert.match(future.payload.error, /after the data date/);
+});
+
 test('ask with a filter answers from the filtered pack and keeps the scope links', async () => {
   const { isError, payload, raw } = await call(dbFor(), 'ask', { question: 'what is on fire', recruiters: ['Rae Recruiter'] });
   assert.equal(isError, false);
@@ -379,6 +418,94 @@ test('save_view stores filters for the user, list_views returns them, the view a
   const deleted = await call(db, 'delete_view', { name: 'odile-org' });
   assert.equal(deleted.isError, false, deleted.raw);
   assert.deepEqual(deleted.payload.views, []);
+});
+
+test('a filtered pack that fails the privacy check is an error to the caller, never a normal answer', async () => {
+  const leaky = { ...bundle, filteredPack: (...a) => ({ ...bundle.filteredPack(...a), violations: ['forced for the test'] }) };
+  for (const [tool, args] of [['get_overview', { departments: ['Engineering'] }], ['ask', { question: 'what is on fire', departments: ['Engineering'] }]]) {
+    const { isError, payload, raw } = await call(dbFor(), tool, args, { withBundle: leaky });
+    assert.equal(isError, true, `${tool}: ${raw.slice(0, 200)}`);
+    assert.match(payload.error, /privacy check/);
+    assert.equal(payload.sections, undefined, `${tool} returns no sections`);
+    assert.equal(payload.answer_markdown, undefined, `${tool} returns no answer`);
+  }
+});
+
+test('ask refuses when the bundle lacks a required function, instead of answering a locked member unfiltered', async () => {
+  for (const name of ['withMemberAccess', 'isBlueprintQuestion', 'parseAskScope', 'isOutreachQuestion']) {
+    const partial = { ...bundle, [name]: undefined };
+    const db = memberDb({ locked_filters: { recruiterIds: [REC_RAE] } });
+    db.mcp_pack_cache = [{ organization_id: ORG, scope_key: 'last_90d', pack: { glossary: {} }, as_of: '2026-10-13T06:00:00Z', built_at: '2026-10-13T06:00:00Z', timezone: 'UTC' }];
+    const { isError, payload, supabase } = await call(db, 'ask', { question: 'what is on fire' }, { withBundle: partial });
+    assert.equal(isError, true, name);
+    assert.equal(payload.error_code, 'upstream_error', name);
+    assert.equal(payload.answer_markdown, undefined, `${name}: no answer`);
+    assert.ok(!supabase.calls.rpcs.some(r => r.name === 'mcp_record_call'), `${name}: nothing was answered`);
+    assert.ok(supabase.calls.rpcs.some(r => r.name === 'mcp_record_outcome' && r.args.p_status === 'error' && r.args.p_tool === 'ask'), `${name}: audited`);
+  }
+});
+
+const POSTGREST_TEXT = 'permission denied for relation mcp_pack_cache (PGRST301) at internal_table_xyz';
+
+test('a database error becomes the fixed JSON error with upstream_error, an audit row, and the raw text only in the server log', async () => {
+  const db = { ...dbFor(), failReads: { mcp_pack_cache: POSTGREST_TEXT } };
+  const lines = [];
+  const { isError, payload, raw, supabase } = await call(db, 'get_overview', {}, { log: line => lines.push(line) });
+  assert.equal(isError, true);
+  assert.equal(payload.error_code, 'upstream_error');
+  assert.equal(typeof payload.error, 'string');
+  assert.ok(payload.error.length > 0);
+  assert.ok(!raw.includes('PGRST') && !raw.includes('internal_table_xyz'), 'no database text reaches the caller');
+  const audit = supabase.calls.rpcs.find(r => r.name === 'mcp_record_outcome' && r.args.p_status === 'error');
+  assert.ok(audit, 'the failure is audited as error');
+  assert.equal(audit.args.p_org, ORG);
+  assert.equal(audit.args.p_tool, 'get_overview');
+  assert.ok(lines.some(l => l.includes('internal_table_xyz')), 'the raw cause is logged on the server');
+
+  // A failed read of saved views (the preferences table) inside a filtered call.
+  const views = await call({ ...dbFor(), failReads: { user_preferences: POSTGREST_TEXT } }, 'get_reqs', { view: 'team-west' });
+  assert.equal(views.isError, true);
+  assert.equal(views.payload.error_code, 'upstream_error');
+  assert.ok(!views.raw.includes('PGRST'));
+
+  // A throw inside the app's own computation is caught the same way.
+  const broken = { ...bundle, reqTable: () => { throw new Error('reqTable exploded: internal_table_xyz'); } };
+  const thrown = await call(dbFor(), 'get_reqs', {}, { withBundle: broken });
+  assert.equal(thrown.isError, true);
+  assert.deepEqual(Object.keys(thrown.payload).sort(), ['error', 'error_code', 'help', 'retry_after_seconds', 'retryable']);
+  assert.ok(!thrown.raw.includes('internal_table_xyz'));
+  assert.ok(thrown.supabase.calls.rpcs.some(r => r.name === 'mcp_record_outcome' && r.args.p_status === 'error' && r.args.p_tool === 'get_reqs'));
+});
+
+test('save_view replaces a case variant of the name, and each save writes exactly one audit row', async () => {
+  const db = dbFor();
+  const lower = await call(db, 'save_view', { name: 'team-west', departments: ['Engineering'] });
+  assert.equal(lower.isError, false, lower.raw);
+  assert.equal(lower.supabase.calls.rpcs.filter(r => r.name === 'mcp_record_call').length, 1, 'one call, one audit row');
+  assert.equal(lower.supabase.calls.rpcs.find(r => r.name === 'mcp_record_call').args.p_tool, 'save_view');
+  const upper = await call(db, 'save_view', { name: 'Team-West', departments: ['Sales'] });
+  assert.equal(upper.isError, false, upper.raw);
+  assert.equal(upper.supabase.calls.rpcs.filter(r => r.name === 'mcp_record_call').length, 1);
+  assert.deepEqual(upper.payload.views, ['Team-West']);
+  const listed = await call(db, 'list_views', {});
+  assert.equal(listed.payload.views.length, 1, 'one view, not two spellings');
+  assert.deepEqual(listed.payload.views[0].filters, { departments: ['Sales'] }, 'the later save wins');
+});
+
+test('delete_view finds the view in any case, and deleting it again is a success with existed false', async () => {
+  const db = dbFor();
+  const saved = await call(db, 'save_view', { name: 'team-west', departments: ['Engineering'] });
+  assert.equal(saved.isError, false, saved.raw);
+  const first = await call(db, 'delete_view', { name: 'Team-West' });
+  assert.equal(first.isError, false, first.raw);
+  assert.equal(first.payload.deleted, 'team-west', 'answers with the name it was stored under');
+  assert.equal(first.payload.existed, true);
+  assert.deepEqual(first.payload.views, []);
+  assert.deepEqual((await call(db, 'list_views', {})).payload.views, [], 'the view is really gone');
+  const again = await call(db, 'delete_view', { name: 'Team-West' });
+  assert.equal(again.isError, false, again.raw);
+  assert.equal(again.payload.existed, false);
+  assert.ok(!again.supabase.calls.rpcs.some(r => r.name === 'merge_user_preferences'), 'nothing to write');
 });
 
 test('create_leader_link inserts a leader-view share as the caller and returns the share URL', async () => {
@@ -810,4 +937,155 @@ test('ask keeps other questions on the pack path, and a member without the Bluep
   const closed = await call(memberDb({ pages: ['tab:ask-platovue', 'group:command-center'] }), 'ask', { question: 'What would it take to hire 3 sales reps by March?' });
   assert.ok(!('blueprint' in closed.payload), closed.raw);
   assert.ok(!/## Hiring plan: 3 hires/.test(closed.raw));
+});
+
+// get_actions reads the Command Center's own action queue (src/shared/actionQueueFromRows.ts),
+// built over every row and cut to the reqs in scope the way the Command Center cuts it.
+const SNAPSHOT_AS_OF = new Date('2026-10-13T06:00:00.000Z');
+function expectedOpen(reqIds) {
+  const queue = bundle.withTimezone('UTC', () => bundle.actionQueueFromRows(bundle.prepareOrgRows(rawRows(), { timezone: 'UTC' }), SNAPSHOT_AS_OF));
+  return queue.filter(a => a.status === 'OPEN' && reqIds.includes(a.req_id));
+}
+const listedActions = payload => [...payload.sections.actions.top_p0, ...payload.sections.actions.top_p1];
+
+test('get_actions returns the open actions, cut to the filter, with no candidate key or name', async () => {
+  const all = expectedOpen(['gh-job-101', 'gh-job-102', 'gh-job-103']);
+  assert.ok(all.length > 0, 'the fixture has open actions');
+  const { isError, payload, raw } = await call(dbFor(), 'get_actions', { recruiters: [REC_RAE] });
+  assert.equal(isError, false);
+  assert.equal(payload.sections.actions.available, true, 'no longer "not supplied"');
+  const rae = expectedOpen(['gh-job-101', 'gh-job-103']);
+  assert.equal(payload.sections.actions.by_owner_type.recruiter + payload.sections.actions.by_owner_type.hiring_manager + payload.sections.actions.by_owner_type.ta_ops, rae.length);
+  assert.ok(listedActions(payload).length > 0);
+  for (const a of listedActions(payload)) assert.ok(['gh-job-101', 'gh-job-103'].includes(a.req_id), `${a.req_id} is Rae's`);
+  assert.ok(!CANDIDATE_KEYS.test(raw));
+  assert.ok(!/"application_id"|"candidate_ids"|"c\d"/.test(raw), 'no candidate identifiers');
+  const scan = withoutInputs(payload);
+  for (const p of PEOPLE) assert.ok(!scan.includes(p), `${p} must not appear`);
+});
+
+test('a member locked to one hiring manager gets only the actions on that manager\'s reqs; Command Center closed refuses get_actions', async () => {
+  const locked = await call(memberDb({ locked_filters: { hiringManagerIds: [HM_DESMOND] } }), 'get_actions', {});
+  assert.equal(locked.isError, false);
+  const managerActions = expectedOpen(['gh-job-103']);
+  assert.ok(managerActions.length > 0);
+  const counts = locked.payload.sections.actions.by_owner_type;
+  assert.equal(counts.recruiter + counts.hiring_manager + counts.ta_ops, managerActions.length);
+  for (const a of listedActions(locked.payload)) assert.equal(a.req_id, 'gh-job-103');
+  const closed = await call(memberDb({ pages: ['diagnose:recruiter'] }), 'get_actions', {});
+  assert.equal(closed.isError, true);
+  // Hidden is not empty: Ask never tells a member without Command Center there is nothing open.
+  const asked = await call(memberDb({ pages: ['tab:ask-platovue', 'diagnose:recruiter'] }), 'ask', { question: 'What actions should I take today?' });
+  assert.equal(asked.isError, false, asked.raw);
+  assert.match(asked.raw, /Not on your pages/);
+  assert.ok(!/no open actions in this scope/.test(asked.raw), asked.raw);
+});
+
+test('ask "What actions should I take today?" answers from the filtered pack\'s queue', async () => {
+  const { isError, payload } = await call(dbFor(), 'ask', { question: 'What actions should I take today?', recruiters: [REC_RAE] });
+  assert.equal(isError, false);
+  const text = JSON.stringify(payload);
+  assert.match(text, /open actions/);
+  assert.ok(!/not supplied|not loaded/i.test(text));
+});
+
+test('a member locked to a function or cost center gets only the actions on those reqs (the lock is pinned after the scope resolves)', async () => {
+  // The fixture's open actions are all on Engineering roles (CC-ENG); the Sales role has none.
+  assert.ok(expectedOpen(['gh-job-101', 'gh-job-103']).length > 0);
+  assert.equal(expectedOpen(['gh-job-102']).length, 0);
+  for (const lock of [{ functions: ['Sales'] }, { costCenters: ['CC-SALES'] }]) {
+    const locked = await call(memberDb({ locked_filters: lock }), 'get_actions', {});
+    assert.equal(locked.isError, false, locked.raw);
+    const actions = locked.payload.sections.actions;
+    assert.equal(actions.available, true);
+    assert.deepEqual(actions.by_owner_type, { recruiter: 0, hiring_manager: 0, ta_ops: 0 }, JSON.stringify(lock));
+    assert.equal(listedActions(locked.payload).length, 0);
+    // Loaded and empty is said as such, never as "not loaded".
+    assert.equal(actions.note, 'There are no open actions in this scope.');
+    assert.ok(!/not supplied|not loaded/i.test(JSON.stringify(actions)), JSON.stringify(actions));
+    const asked = await call(memberDb({ locked_filters: lock }), 'ask', { question: 'What actions should I take today?' });
+    assert.equal(asked.isError, false, asked.raw);
+    assert.match(asked.raw, /no open actions in this scope/);
+    assert.ok(!/not supplied|not loaded/i.test(asked.raw), asked.raw);
+  }
+  const eng = await call(memberDb({ locked_filters: { functions: ['Engineering'] } }), 'get_actions', {});
+  assert.equal(eng.payload.sections.actions.note, undefined, 'no "none open" note when actions are open');
+  const counts = eng.payload.sections.actions.by_owner_type;
+  assert.equal(counts.recruiter + counts.hiring_manager + counts.ta_ops, expectedOpen(['gh-job-101', 'gh-job-103']).length);
+});
+
+// ---- Error codes, annotations and input rules (docs/connect-claude.md "Errors") ----
+
+test('every refusal has one shape: a sentence, a listed code, the input at fault, and what to do', async () => {
+  const { ERROR_CODES } = await import(path.resolve(__dirname, '../server/mcpErrors.mjs'));
+  const chart = () => dbFor({ chart: ORG_CHART });
+  const none = () => dbFor({ chart: null });
+  const cases = [
+    ['unknown_person', 'hiring_managers', none(), 'get_reqs', { hiring_managers: ['nobody'] }],
+    ['unknown_person', 'recruiters', none(), 'get_reqs', { recruiters: ['nobody'] }],
+    ['unknown_department', 'departments', none(), 'get_reqs', { departments: ['Nowhere'] }],
+    ['mixed_department_kinds', 'departments', none(), 'get_reqs', { departments: ['Engineering', 'CC-SALES'] }],
+    ['unknown_requisition', 'req_ids', none(), 'get_reqs', { req_ids: ['JR-999'] }],
+    ['invalid_date', 'end_date', none(), 'get_offers', { start_date: '2026-10-01' }],
+    ['invalid_date', 'start_date', none(), 'get_offers', { start_date: '2026/10/01', end_date: '2026-10-05' }],
+    ['invalid_date', 'end_date', none(), 'get_offers', { start_date: '2026-10-01', end_date: 'soon' }],
+    ['invalid_date_range', 'start_date', none(), 'get_offers', { start_date: '2026-10-09', end_date: '2026-10-01' }],
+    ['invalid_date_range', 'weeks', none(), 'get_funnel_weekly', { weeks: 4, start_date: '2026-10-01', end_date: '2026-10-05' }],
+    ['hiring_manager_required', 'hiring_managers', chart(), 'get_reqs', { include_reports: true }],
+    ['hiring_manager_required', 'hiring_managers', none(), 'create_leader_link', { departments: ['Engineering'] }],
+    ['no_org_chart', 'include_reports', none(), 'get_reqs', { hiring_managers: [HM_ODILE], include_reports: true }],
+    ['view_not_found', 'view', none(), 'get_reqs', { view: 'missing' }],
+    ['invalid_view_name', 'name', none(), 'save_view', { name: 'bad/name', departments: ['Engineering'] }],
+    ['view_needs_filter', undefined, none(), 'save_view', { name: 'empty' }],
+    ['view_needs_filter', undefined, none(), 'save_view', { name: 'empty', period: 'last_365d' }],
+    ['invalid_time_phrase', 'question', none(), 'ask', { question: 'funnel from Sep 21st to the 27th' }],
+    ['plan_not_filterable', undefined, none(), 'ask', { question: 'what would it take to hire 3 engineers by March', departments: ['Engineering'] }],
+    ['unknown_function', 'function', none(), 'get_blueprint', { function: 'Nowhere' }],
+    ['invalid_plan', 'start_by', none(), 'get_blueprint', { function: 'Engineering', start_by: '2026/01/01' }],
+    ['organization_not_found', 'organization', none(), 'get_reqs', { organization: 'Elsewhere' }],
+    ['preparing', undefined, none(), 'get_overview', {}],
+    ['page_closed', undefined, memberDb({ pages: ['diagnose:recruiter'] }), 'get_offers', {}],
+    ['filters_locked', undefined, memberDb({ locked_filters: { levels: ['P3'] } }), 'get_reqs', {}],
+    ['upstream_error', undefined, { ...memberDb({}), member_access_error: true }, 'get_reqs', {}],
+  ];
+  for (const [code, param, db, tool, args] of cases) {
+    const { isError, payload } = await call(db, tool, args);
+    const label = `${tool} ${JSON.stringify(args)}`;
+    assert.equal(isError, true, label);
+    assert.equal(payload.error_code, code, `${label}: ${payload.error}`);
+    assert.equal(payload.error_param, param, label);
+    assert.ok(typeof payload.error === 'string' && payload.error.length > 0, label);
+    assert.equal(payload.help, ERROR_CODES[code].help, label);
+    assert.equal(payload.retryable, 'retry_after_seconds' in payload, label);
+  }
+});
+
+test('every error code is in the guide, and the guide lists no other', async () => {
+  const fs = require('node:fs');
+  const { ERROR_CODES, errorBody } = await import(path.resolve(__dirname, '../server/mcpErrors.mjs'));
+  const guide = fs.readFileSync(path.resolve(__dirname, '../docs/connect-claude.md'), 'utf8');
+  const section = guide.split('## Errors')[1].split('\n## ')[0];
+  const listed = [...section.matchAll(/^\| `([a-z_]+)` \|/gm)].map(m => m[1]).filter(c => c !== 'error_code').sort();
+  assert.deepEqual(listed, Object.keys(ERROR_CODES).sort());
+  assert.throws(() => errorBody('made_up', 'x'), /Unknown connector error code/);
+});
+
+test('get_reqs says dates were ignored, and returns the same rows with or without them', async () => {
+  const plain = await call(dbFor({ chart: null }), 'get_reqs', {});
+  const dated = await call(dbFor({ chart: null }), 'get_reqs', { start_date: '2026-10-01', end_date: '2026-10-05' });
+  assert.equal(plain.payload.notes, undefined);
+  assert.match(dated.payload.notes[0], /Dates were ignored/);
+  assert.ok(plain.payload.reqs.length > 0);
+  assert.deepEqual(dated.payload.reqs, plain.payload.reqs);
+});
+
+test('period widens the window on the list tools and is kept in a saved view', async () => {
+  const db = dbFor({ chart: null });
+  const short = await call(db, 'get_offers', {});
+  const long = await call(db, 'get_offers', { period: 'last_365d' });
+  assert.equal(long.isError, false, long.payload.error);
+  assert.ok(long.payload.filter_context.date_range.start < short.payload.filter_context.date_range.start);
+  await call(db, 'save_view', { name: 'year', departments: ['Engineering'], period: 'last_365d' });
+  const viaView = await call(db, 'get_offers', { view: 'year' });
+  assert.equal(viaView.payload.filter_context.date_range.start, long.payload.filter_context.date_range.start);
 });

@@ -5155,6 +5155,57 @@ function withoutRemovedApplications(store) {
   return { ...store, candidates, events, ...store.snapshotEvents ? { snapshotEvents } : {} };
 }
 
+// src/productivity-dashboard/services/undoneOffers.ts
+var HISTORY_PREFIX = "gh-history-";
+var BEFORE_OFFER = /* @__PURE__ */ new Set([
+  "LEAD" /* LEAD */,
+  "APPLIED" /* APPLIED */,
+  "SCREEN" /* SCREEN */,
+  "HM_SCREEN" /* HM_SCREEN */,
+  "ONSITE" /* ONSITE */,
+  "FINAL" /* FINAL */
+]);
+var UNDONE = /* @__PURE__ */ new WeakSet();
+var applicationKey = (row) => `${row.req_id}|${row.candidate_id}`;
+var isStageHistory = (e) => e.event_type === "STAGE_CHANGE" /* STAGE_CHANGE */ && !!e.to_stage && e.event_id.startsWith(HISTORY_PREFIX);
+var offerSent = (c) => !!(c.offer_extended_at || c.offer_accepted_at || c.offer_declined_at || c.hired_at);
+function withoutUndoneOffers(store) {
+  const suspects = /* @__PURE__ */ new Set();
+  for (const e of store.events) if (e.to_stage === "OFFER" /* OFFER */ && isStageHistory(e)) suspects.add(applicationKey(e));
+  if (suspects.size === 0) return store;
+  const known = /* @__PURE__ */ new Set();
+  for (const c of store.candidates) {
+    const key = applicationKey(c);
+    if (!suspects.has(key)) continue;
+    known.add(key);
+    if (offerSent(c) || c.current_stage === "OFFER" /* OFFER */) suspects.delete(key);
+  }
+  const last = /* @__PURE__ */ new Map();
+  for (const e of store.events) {
+    if (!isStageHistory(e)) {
+      if (e.event_type === "OFFER_EXTENDED" /* OFFER_EXTENDED */ || e.event_type === "OFFER_ACCEPTED" /* OFFER_ACCEPTED */ || e.event_type === "OFFER_DECLINED" /* OFFER_DECLINED */) suspects.delete(applicationKey(e));
+      continue;
+    }
+    const key = applicationKey(e);
+    if (!suspects.has(key)) continue;
+    const prior = last.get(key);
+    const gap = prior ? e.event_at.getTime() - prior.event_at.getTime() : 1;
+    if (gap > 0 || gap === 0 && prior && e.event_id > prior.event_id) last.set(key, e);
+  }
+  for (const key of suspects) {
+    const end = last.get(key);
+    if (!known.has(key) || !end || !BEFORE_OFFER.has(end.to_stage)) suspects.delete(key);
+  }
+  if (suspects.size === 0) return store;
+  const events = store.events.map((e) => {
+    if (e.to_stage !== "OFFER" /* OFFER */ || !isStageHistory(e) || !suspects.has(applicationKey(e))) return e;
+    const marked = { ...e, to_stage: null };
+    UNDONE.add(marked);
+    return marked;
+  });
+  return { ...store, events };
+}
+
 // src/productivity-dashboard/services/enrichment/dataBoundaryScanner.ts
 var ICIMS_TRUNCATION_THRESHOLD = 49900;
 function scanDataBoundaries(requisitions, candidates, events) {
@@ -5820,6 +5871,7 @@ var TERMINAL_EVENTS = /* @__PURE__ */ new Set(["REJECTION_SENT" /* REJECTION_SEN
 var STAGE_ENTRY_EVENTS = /* @__PURE__ */ new Set(["STAGE_CHANGE" /* STAGE_CHANGE */, "SCREEN_COMPLETED" /* SCREEN_COMPLETED */, "INTERVIEW_COMPLETED" /* INTERVIEW_COMPLETED */, "OFFER_EXTENDED" /* OFFER_EXTENDED */]);
 var POSITIVE_RECOMMENDATIONS = /* @__PURE__ */ new Set(["yes", "strong_yes", "definitely_yes"]);
 var RECOMMENDATIONS = /* @__PURE__ */ new Set([...POSITIVE_RECOMMENDATIONS, "no", "definitely_not", "definitely_no"]);
+var STAGE_LABEL = new Map(PIPELINE_STAGES.map((stage) => [stage.key, stage.label]));
 
 // src/productivity-dashboard/services/headcountKind.ts
 var HEADCOUNT_TYPES = new Set(Object.values(HeadcountType));
@@ -5849,7 +5901,7 @@ function liveConfig(stored) {
 
 // src/shared/prepareOrgRows.ts
 function applyDataBoundary(rows, config, sources) {
-  const present = withoutRemovedApplications(rows);
+  const present = withoutUndoneOffers(withoutRemovedApplications(rows));
   const bookedKits = bookedKitsOf(present.events);
   const hiring = withoutReviewQueues(present, reviewQueueIds(config));
   return { ...applySourceFilter(hiring, sources), bookedKits };

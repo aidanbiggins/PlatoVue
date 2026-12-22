@@ -36,7 +36,8 @@ describe('server column projections', () => {
     }
   });
 
-  it('only the snapshot builder asks for the connector purpose', () => {
+  // The connector purpose carries pay; both its callers lift it off before any build reads the rows.
+  it('only the snapshot builder and the weekly digest builder ask for the connector purpose', () => {
     const root = path.resolve(__dirname, '../../..');
     const users: string[] = [];
     const walk = (dir: string) => {
@@ -48,7 +49,7 @@ describe('server column projections', () => {
       }
     };
     for (const dir of ['src', 'api', 'server', 'supabase/functions', 'scripts']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
-    expect(users).toEqual(['api/mcp-build.mjs']);
+    expect(users.sort()).toEqual(['api/mcp-build.mjs', 'api/weekly-digest-build.mjs']);
   });
 
   it('the benchmark purpose selects no person, title or compensation column on any table', () => {

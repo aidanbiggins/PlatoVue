@@ -17,4 +17,13 @@ describe('purgeLegacyLocalStorage', () => {
     expect(purgeLegacyLocalStorage()).toBe(0);
     expect(purgeLegacyLocalStorage(true)).toBe(1);
   });
+
+  it('keeps the per-member Mark done cache through sign-out', () => {
+    const cache = '{"states":{"action_1":{"action_id":"action_1","status":"DONE","updated_at":"2026-12-21T00:00:00.000Z"}},"pending":{},"synced":true,"uploaded":true}';
+    localStorage.setItem('platovue_action_marks:org-1:user-1', cache);
+    localStorage.setItem('platovue_action_states_v1|cfg|build', '{}');
+    purgeLegacyLocalStorage(true);
+    expect(localStorage.getItem('platovue_action_marks:org-1:user-1')).toBe(cache);
+    expect(localStorage.getItem('platovue_action_states_v1|cfg|build')).toBeNull();
+  });
 });

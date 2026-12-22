@@ -8,7 +8,7 @@ import { usableIdCell } from '../services/importNamespaceId';
  * `capacity-rebalancer` is a retired id (the Rebalancer tab, 2026-10-19); kept so a stored link still lands on Capacity.
  * `candidate` is one application's page (/candidates/<id>): reached by its link, with no sidebar entry of its own.
  */
-export type TabType = 'candidate' | 'open-req-status' | 'leader-view' | 'pipeline-review' | 'benchmarks' | 'organizations' | 'org-structure' | 'command-center' | 'control-tower' | 'ask' | 'overview' | 'recruiter' | 'activity' | 'hm-friction' | 'hiring-managers' | 'interviewers' | 'interview-calendar' | 'sourcers' | 'character-sheets' | 'bottlenecks' | 'capacity' | 'capacity-rebalancer' | 'quality' | 'offers' | 'source-mix' | 'velocity' | 'forecasting' | 'hiring-blueprint' | 'scenarios' | 'on-track-plan' | 'data-health' | 'sla-settings' | 'pipeline-benchmarks' | 'ai-settings' | 'org-settings' | 'privacy' | 'stage-mapping' | 'status-mapping' | 'column-mapping' | 'data-masking' | 'pilot-analytics' | 'greenhouse-integration' | 'juicebox-integration' | 'interview-recordings-integration' | 'connected-apps' | 'counting-rules' | 'interview-steps' | 'help';
+export type TabType = 'candidate' | 'open-req-status' | 'leader-view' | 'pipeline-review' | 'benchmarks' | 'organizations' | 'org-structure' | 'command-center' | 'control-tower' | 'ask' | 'overview' | 'recruiter' | 'activity' | 'hm-friction' | 'hiring-managers' | 'interviewers' | 'interview-calendar' | 'sourcers' | 'character-sheets' | 'bottlenecks' | 'capacity' | 'capacity-rebalancer' | 'quality' | 'offers' | 'source-mix' | 'velocity' | 'forecasting' | 'hiring-blueprint' | 'scenarios' | 'on-track-plan' | 'data-health' | 'sla-settings' | 'pipeline-benchmarks' | 'ai-settings' | 'org-settings' | 'privacy' | 'stage-mapping' | 'status-mapping' | 'column-mapping' | 'data-masking' | 'pilot-analytics' | 'greenhouse-integration' | 'juicebox-integration' | 'interview-recordings-integration' | 'connected-apps' | 'counting-rules' | 'interview-steps' | 'weekly-email' | 'help';
 
 // Route to tab mapping
 export interface RouteConfig {
@@ -84,6 +84,7 @@ export const ROUTE_CONFIG: RouteConfig[] = [
   { path: '/settings/connected-apps', tab: 'connected-apps', bucket: 'settings' },
   { path: '/settings/counting-rules', tab: 'counting-rules', bucket: 'settings' },
   { path: '/settings/interview-steps', tab: 'interview-steps', bucket: 'settings' },
+  { path: '/settings/weekly-email', tab: 'weekly-email', bucket: 'settings' },
 ];
 
 // Legacy routes that redirect to new paths

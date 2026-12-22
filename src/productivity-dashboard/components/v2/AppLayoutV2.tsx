@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ATS_INTEGRATION_CHANGED_EVENT, useAtsSyncStatus } from '../../hooks/useAtsSyncStatus';
 import { firstRunScreen } from './firstRunScreen';
+import { GH_FIRST_SYNC_EVENT, type GhFirstSyncDetail } from '../../services/ghFirstSync';
 import { GreenhouseOnboardingScreen } from './GreenhouseOnboardingScreen';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
@@ -32,14 +33,17 @@ import { EvidenceProvider } from './evidence/EvidenceProvider';
 import { ReportingLineLayer } from './common/ReportingLineHover';
 import { configureAtsLinks } from '../../services/atsLinks';
 import { trackEvent } from '../../services/analyticsService';
+import { bindNavVia, buildTabViewPayload, clearNavVia, markNavVia, navKeepsTabView, navRowOfPath, tabViewKey, takeNavVia, viewOf } from '../../services/tabViewPayload';
 import { useAuth } from '../../../contexts/AuthContext';
 import { supabase } from '../../../lib/supabase';
+import { dropEmailLandingParams } from '../../../lib/emailLink';
+import { useEmailLinkLanding } from '../../hooks/useEmailLinkLanding';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAiKeys } from '../../hooks/useAiVault';
 import { AiProvider, DEFAULT_AI_CONFIG } from '../../types/aiTypes';
 import { filterScopeLabel } from '../../utils/filterScopeLabel';
 import { BUCKET_DEFAULTS, FOLDED_ROUTES, LEGACY_REDIRECTS, ROUTE_CONFIG, getNavigationPath, getPathFromTab, getRedirectPath, getTabFromPath, parseUrl, redirectOwnsQuery, type TabType } from '../../routes';
-import { candidateIdFromPath, hiringManagerIdFromPath, roleIdFromPath } from '../../routes/entityPaths';
+import { candidateIdFromPath, hiringManagerIdFromPath, roleIdFromPath, rolePath } from '../../routes/entityPaths';
 import {
   SidebarProvider,
   SidebarInset,
@@ -69,6 +73,7 @@ import { useBusyWhen } from '../../hooks/useBusy';
 import { useMetricsReadiness } from '../../hooks/useMetricsReadiness';
 import { useForecastingBenchmarks } from '../../hooks/useForecastingBenchmarks';
 import { useOutreachSource } from '../../hooks/useOutreach';
+import { actionStatesDatasetId, useAccountActionStates } from '../../hooks/useAccountActionStates';
 import { useInterviewRecordingsSource } from '../../hooks/useInterviewRecordings';
 import { juiceboxStatusLine } from './outreach/JuiceboxStatusLine';
 import '../../dashboard-animations.css';
@@ -95,6 +100,8 @@ const BenchmarksInternalV2 = lazyWithRetry(() => import('./benchmarks/Benchmarks
 const HelpCenterV2 = lazyWithRetry(() => import('./help/HelpCenterV2'), 'help');
 const OrganizationsInternalV2 = lazyWithRetry(() => import('./admin/OrganizationsInternalV2'), 'organizations');
 const AskPlatoVueV2 = lazyWithRetry(() => import('./AskPlatoVueV2'), 'ask-platovue');
+// Only on a new organization's first visit to the Command Center, so its code waits until then.
+const FirstVisitRoles = lazyWithRetry(() => import('./FirstVisitRoles'), 'first-visit-roles');
 
 interface AppLayoutV2Props {
   defaultTab?: TabId;
@@ -177,7 +184,8 @@ function tabTypeToTopLevel(tab: TabType): TabId {
     tab === 'interview-recordings-integration' ||
     tab === 'connected-apps' ||
     tab === 'counting-rules' ||
-    tab === 'interview-steps'
+    tab === 'interview-steps' ||
+    tab === 'weekly-email'
   ) {
     return 'settings';
   }
@@ -276,6 +284,8 @@ function tabTypeToSettingsSubView(tab: TabType): SettingsSubView | null {
       return 'counting-rules';
     case 'interview-steps':
       return 'interview-steps';
+    case 'weekly-email':
+      return 'weekly-email';
     default:
       return null;
   }
@@ -405,7 +415,8 @@ function isSettingsSubView(value: string): value is SettingsSubView {
     value === 'interview-recordings-integration' ||
     value === 'connected-apps' ||
     value === 'counting-rules' ||
-    value === 'interview-steps'
+    value === 'interview-steps' ||
+    value === 'weekly-email'
   );
 }
 
@@ -498,6 +509,10 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
   const greenhouseAppHost = state.dataStore.config?.greenhouseAppHost ?? null;
   useEffect(() => { configureAtsLinks({ greenhouseAppHost }); }, [greenhouseAppHost]);
   const { user, signOut, currentOrg, switchOrganization, canManageMembers, userRole } = useAuth();
+  // Mark done, Undo and Capacity's Reject/Defer save to this member's account
+  // on every page (the phone home, a member without Command Center, a deep
+  // link), so the shell sets the member and reads their account, not Command Center.
+  useAccountActionStates(actionStatesDatasetId(state.dataStore));
   // The phone's page strips follow the sidebar as this person arranged it.
   const { layout: navLayout } = useNavLayout(NAV_CATALOG);
   // Find a page (Cmd/Ctrl+K anywhere in the shell, the sidebar row, the phone's search icon).
@@ -552,6 +567,10 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
     });
   }, [currentOrg?.id]);
 
+  // A link from the Monday email: counted once and its ?src/?wk dropped,
+  // before the filter-to-URL write below and the tab_view below (via 'email').
+  useEmailLinkLanding(currentOrg?.id);
+
   // ── Filters ⇄ URL ────────────────────────────────────────
   // A shared link carries the filters (?businessUnits=BETA&recruiters=…), so
   // the recipient sees the same slice. On the first render the URL wins;
@@ -595,7 +614,8 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
       if (JSON.stringify(state.filters) === filtersBeforeUrlApplyRef.current) return; // not applied yet
       filtersBeforeUrlApplyRef.current = null;
     }
-    const next = applyFiltersToSearch(location.search, state.filters);
+    // The email link's ?src/?wk never ride along (useEmailLinkLanding has read them on the first render).
+    const next = applyFiltersToSearch(dropEmailLandingParams(location.search), state.filters);
     const current = location.search.startsWith('?') ? location.search.slice(1) : location.search;
     if (next === current) return;
     // The state rides along: a page opened from a name keeps its "Back to <page>".
@@ -605,26 +625,34 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.filters, location.pathname]);
 
-  // One tab_view per screen actually shown, whatever got the user there:
-  // a sidebar click, a deep link, back/forward, or a shared URL. The leaf
-  // screen comes from the route table so the analytics names match the nav.
+  // One tab_view per screen and ?view= actually shown, whatever got the user
+  // there: a sidebar click, a deep link, back/forward, or a shared URL. The leaf
+  // screen comes from the route table so the analytics names match the nav;
+  // nav, via, view, viewport and example say which sidebar row, how it was
+  // reached (services/tabViewPayload), and on what (plan item 7, slice 2).
   const lastTrackedPathRef = useRef<string | null>(null);
+  const isExampleData = state.dataStore.importSource === 'demo';
+  const trackedView = viewOf(location.search);
   useEffect(() => {
     if (!currentOrg?.id) return;
     const path = location.pathname;
-    if (lastTrackedPathRef.current === screenKey) return;
-    lastTrackedPathRef.current = screenKey;
+    const key = tabViewKey(screenKey, trackedView);
+    if (lastTrackedPathRef.current === key) return;
+    lastTrackedPathRef.current = key;
+    // Taken only once the screen is new: a filter's URL rewrite must not use it up.
+    const via = takeNavVia(path);
+    const base = { path, view: trackedView, via, viewportWidth: window.innerWidth, example: isExampleData };
     if (phoneSection) {
-      trackEvent('tab_view', { tab: 'control-tower', subTab: `phone-${phoneSection}`, path });
+      trackEvent('tab_view', buildTabViewPayload({ ...base, tab: 'control-tower', subTab: `phone-${phoneSection}`, nav: null }));
       return;
     }
     if (normalizePathname(path) === DATA_IMPORT_PATH) {
-      trackEvent('tab_view', { tab: 'settings', subTab: 'data-import', path });
+      trackEvent('tab_view', buildTabViewPayload({ ...base, tab: 'settings', subTab: 'data-import', nav: null }));
       return;
     }
     const leaf = getTabFromPath(path);
-    trackEvent('tab_view', { tab: tabTypeToTopLevel(leaf), subTab: leaf, path });
-  }, [currentOrg?.id, location.pathname, screenKey, phoneSection]);
+    trackEvent('tab_view', buildTabViewPayload({ ...base, tab: tabTypeToTopLevel(leaf), subTab: leaf, nav: navRowOfPath(path, NAV_CATALOG) }));
+  }, [currentOrg?.id, location.pathname, screenKey, phoneSection, trackedView, isExampleData]);
   const { resolvedTheme: theme, setTheme } = useTheme();
 
   // ── AI vault auto-restore ──────────────────────────────────
@@ -763,6 +791,25 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
     window.addEventListener(ATS_INTEGRATION_CHANGED_EVENT, recheck);
     return () => window.removeEventListener(ATS_INTEGRATION_CHANGED_EVENT, recheck);
   }, []);
+  // Connect Greenhouse hands a new, empty workspace's first pull here: the
+  // waiting screen at '/' starts it, instead of leaving the person among
+  // Settings' advanced controls (which stay on Settings, untouched).
+  const [ghFirstSync, setGhFirstSync] = useState<GhFirstSyncDetail | null>(null);
+  const currentOrgIdRef = useRef<string | null>(null);
+  currentOrgIdRef.current = currentOrg?.id ?? null;
+  useEffect(() => {
+    const takeFirstSync = (event: Event) => {
+      const detail = (event as CustomEvent<GhFirstSyncDetail>).detail;
+      if (!detail?.orgId || detail.orgId !== currentOrgIdRef.current) return;
+      event.preventDefault();
+      setGhFirstSync(detail);
+      setIntegrationCheck((n) => n + 1);
+      navigate('/');
+    };
+    window.addEventListener(GH_FIRST_SYNC_EVENT, takeFirstSync);
+    return () => window.removeEventListener(GH_FIRST_SYNC_EVENT, takeFirstSync);
+  }, [navigate]);
+  const firstSyncPending = !!currentOrg?.id && ghFirstSync?.orgId === currentOrg.id;
   // The org the answer above belongs to. On a switch, the previous org's
   // answer says nothing about this one: back to unknown until it answers.
   const atsCheckedOrgRef = useRef<string | null>(null);
@@ -930,6 +977,9 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
     const [path, query = ''] = to.split('#')[0].split('?');
     const samePage = normalizePathname(path) === normalizePathname(location.pathname)
       && (query === '' || `?${query}` === location.search);
+    // A sidebar, finder or strip click marked how it moves; this is where it goes,
+    // unless the page and its ?view= stay as they are (no new tab_view follows).
+    if (samePage && navKeepsTabView(to, location.pathname, location.search)) clearNavVia(); else bindNavVia(to);
     navigate(to, samePage ? { replace: true } : undefined);
   };
 
@@ -1280,7 +1330,7 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
     }
 
     const commandCenter = (
-      <SubViewHeaderNoticeContext.Provider value={activeTab === 'command-center' ? whereToStartSlot : null}>
+      <SubViewHeaderNoticeContext.Provider value={activeTab === 'command-center' ? commandCenterWhereToStartSlot : null}>
         <TabErrorBoundary tabKey="command-center">
           <Suspense fallback={<TabLoadingFallback />}>
             <CommandCenterV2
@@ -1448,6 +1498,7 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
     hasData,
     hasAtsIntegration,
     syncConnected: syncStatus.connected,
+    firstSyncPending,
     hasOrg: !!currentOrg?.id,
     initialLoadSettled,
     onSettings: activeTab === 'settings' || normalizePathname(location.pathname).startsWith('/settings'),
@@ -1478,6 +1529,8 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
         loadError={state.error}
         onOpenSettings={() => handleNavigateToTab('greenhouse-integration')}
         header={<AppShellHeader theme={theme} onToggleTheme={toggleTheme} onSignOut={signOut} />}
+        autoStart={firstSyncPending}
+        connectWarning={firstSyncPending ? ghFirstSync?.warning ?? null : null}
       />
     );
   }
@@ -1637,6 +1690,32 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
 
   const whereToStartCard = <WhereToStartCard hidden={!!memberAccess} onGo={goToFinderTarget} onOpenFinder={() => setFinderOpen(true)} onDismiss={whereToStart.dismiss} />;
   const whereToStartSlot = whereToStart.show && whereToStartPage ? whereToStartCard : null;
+  // The Command Center's card leads with the first visit's roles, on a desktop
+  // only (the phone's Today already lists them). Only there: the card on
+  // Diagnose, Open req status and Leader View stays as it was, so the Open Req
+  // build behind the roles runs on no other page. A member an admin restricted
+  // never sees the card (hidden above), so never the roles either.
+  const commandCenterWhereToStartSlot = whereToStart.show && !isMobile && !memberAccess ? (
+    <WhereToStartCard
+      onGo={goToFinderTarget}
+      onOpenFinder={() => setFinderOpen(true)}
+      onDismiss={whereToStart.dismiss}
+      roles={(
+        <Suspense fallback={null}>
+          <FirstVisitRoles
+            userId={user?.id}
+            orgId={currentOrg?.id}
+            // Without a database client there is no Greenhouse to ask about (the local harness build).
+            checking={!!supabase && !atsChecked}
+            source={hasAtsIntegration ? 'gh' : state.dataStore.importSource === 'demo' ? 'demo' : 'csv'}
+            sync={hasAtsIntegration ? syncStatus : null}
+            loadedAt={state.dataStore.lastImportAt}
+            onRolePage={reqId => { goToFinderTarget({ kind: 'path', path: rolePath(reqId) }); whereToStart.dismiss(); }}
+          />
+        </Suspense>
+      )}
+    />
+  ) : whereToStartSlot;
 
   // One filter bar: in the phone's app bar as a summary chip and a sheet, or
   // above the page on a desktop. Mounted once so the two never disagree.
@@ -1854,6 +1933,7 @@ export function AppLayoutV2({ defaultTab = 'command-center' }: AppLayoutV2Props)
           onTabChange={(section) => {
             performance.mark?.('platovue-tab-switch-start');
             setActiveTab('command-center');
+            markNavVia('tab_bar', '/');
             // The master filters ride along, as they do on every page.
             navigate({ pathname: '/', search: phoneSectionSearch(applyFiltersToSearch('', state.filters), section) });
           }}

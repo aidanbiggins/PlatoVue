@@ -44,6 +44,7 @@ import { currentOperationalStageEntry, validOperationalDate, type OpenReqRow } f
 import { candidateOutcomeOf, type CandidateOutcomeKind } from './roleInterviewsService';
 import { offerOutcomeOf } from './offerAnalysisService';
 import { daysOut, daysToExpiry, isInOfferStageNotSent } from './outstandingOffersService';
+import { isUndoneOffer, withUndoneOffersShown } from './undoneOffers';
 import { isRemovedInAts } from './removedInAts';
 import { normalizeStage } from './stageNormalization';
 import { attributeDelay } from './slaAttributionService';
@@ -72,6 +73,8 @@ export interface StoryStep {
   days: number | null;
   /** The date-order rules this step's date broke (it was left out); empty when none. */
   leftOut: string[];
+  /** A move into Offer that was moved back with no offer sent (services/undoneOffers): shown here, counted nowhere. */
+  undone?: true;
 }
 
 export interface StoryFlag {
@@ -134,7 +137,7 @@ export function buildCandidateTimeline(params: {
   // change (a late scorecard names the stage it was for); a left-off date
   // decides nothing.
   const past = events.filter(event => validOperationalDate(event.event_at, cutoff) !== null);
-  const recordedEntries: StageEntry[] = groupStageEntries(past, mapping, { reqIds: new Set([candidate.req_id]) }).get(id) || [];
+  const recordedEntries: StageEntry[] = groupStageEntries(withUndoneOffersShown(past), mapping, { reqIds: new Set([candidate.req_id]) }).get(id) || [];
   const entries: StageEntry[] = [];
   let furthest = STAGE_RANK.get(CanonicalStage.LEAD) as number;
   for (const entry of recordedEntries) {
@@ -155,7 +158,7 @@ export function buildCandidateTimeline(params: {
     if (leftOffStages.has(entry.stage)) return;
     const next = entries.slice(index + 1).find(later => later.stage !== entry.stage);
     const days = next && leftOffStages.has(next.stage) ? undefined : daysByEntry.get(`${entry.stage}@${entry.at.getTime()}`);
-    steps.push({ stage: entry.stage, at: entry.at, dateFrom: 'event', days: days === undefined ? null : days, leftOut: [] });
+    steps.push({ stage: entry.stage, at: entry.at, dateFrom: 'event', days: days === undefined ? null : days, leftOut: [], ...(isUndoneOffer(entry.event) ? { undone: true as const } : {}) });
   });
 
   // Stages the application reached with no recorded move: its own column's

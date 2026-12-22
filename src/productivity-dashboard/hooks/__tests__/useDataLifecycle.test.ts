@@ -928,7 +928,9 @@ describe('useDataLifecycle', () => {
     it('does not start a refresh while an import is persisting', async () => {
       services.importCsvData.mockReturnValue(validImportResult());
       let finishPersist: () => void = () => {};
-      dbService.persistDashboardData.mockImplementationOnce(() => new Promise<void>(resolve => { finishPersist = resolve; }));
+      // Made up front: the import reaches the save a few awaits later.
+      const persisting = new Promise<void>(resolve => { finishPersist = resolve; });
+      dbService.persistDashboardData.mockImplementationOnce(() => persisting);
       const { result } = await renderAndSettle(dispatch, { id: 'org1' }, true);
       dbService.fetchDashboardDataWithMeta.mockClear();
       const pending = result.current.importCSVs('r', 'c', 'e', 'u');
@@ -1138,7 +1140,8 @@ describe('useDataLifecycle', () => {
     it('does not delete rows while an import is still writing them', async () => {
       services.importCsvData.mockReturnValue(validImportResult());
       let finishPersist: () => void = () => {};
-      dbService.persistDashboardData.mockImplementationOnce(() => new Promise<void>(resolve => { finishPersist = resolve; }));
+      const persisting = new Promise<void>(resolve => { finishPersist = resolve; });
+      dbService.persistDashboardData.mockImplementationOnce(() => persisting);
       const { result } = await renderAndSettle(dispatch, { id: 'org1' }, true);
       const pending = result.current.importCSVs('r', 'c', 'e', 'u');
       await act(async () => {});

@@ -7,7 +7,7 @@ import React from 'react';
 import { ArrowRight, MessageSquare } from 'lucide-react';
 import { Segmented } from '../../common/controls/Segmented';
 import { PhoneStatStrip } from '../PhoneStatStrip';
-import type { PhoneCandidate, PhonePerson, PhoneRole } from '../../../services/phoneBriefService';
+import { attentionRoles, BRIEF_LIST_TOP, type PhoneCandidate, type PhonePerson, type PhoneRole } from '../../../services/phoneBriefService';
 import type { Candidate } from '../../../types/entities';
 import { daysOut, daysToExpiry } from '../../../services/outstandingOffersService';
 import type { PhoneData } from './usePhoneData';
@@ -61,11 +61,11 @@ export interface PhoneScreenProps {
   onShowMore: () => void;
 }
 
-const TOP = 3;
+const TOP = BRIEF_LIST_TOP;
 export const PHONE_LIST_STEP = 25;
 
-/** The roles a role list shows: needing attention, else every role. */
-export const attentionRoles = (roles: PhoneRole[]) => roles.filter(role => role.row.condition === 'Needs attention');
+/** The roles a role list shows: needing attention, else every role (the rule lives in phoneBriefService, which Ask shares). */
+export { attentionRoles };
 
 const timingNote = (data: PhoneData): string | null => briefTimingNote(data.brief);
 

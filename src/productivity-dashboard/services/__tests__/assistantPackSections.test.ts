@@ -356,3 +356,28 @@ describe('outreach (Juicebox)', () => {
     expect(chooseSections(ROOT, '')).toContain('outreach');
   });
 });
+
+describe('the roles needing attention reach the model for a needs-attention question', () => {
+  const ROOT: Record<string, unknown> = {
+    ...WORKSPACE_ROOT,
+    attention_roles: { available: true, open_roles: 6, count: 2, top: [{ req_id: 'r1', req_title: 'Data Engineer', signals: [], business_days_without_movement: 4, waiting: 0 }] },
+  };
+
+  // What each question got before the section existed (the fallback), plus the section.
+  it.each([
+    'What needs attention this week?',
+    'What should I focus on?',
+    "What's on fire right now?",
+  ])('%s', question => {
+    expect(chooseSections(WORKSPACE_ROOT, question, undefined, WORKSPACE_QUESTION_FALLBACK)).toEqual(['meta', 'control_tower', 'explain', 'actions', 'risks']);
+    expect(chooseSections(ROOT, question, undefined, WORKSPACE_QUESTION_FALLBACK)).toEqual(['meta', 'control_tower', 'explain', 'actions', 'risks', 'attention_roles']);
+  });
+
+  it('rides along with a question that names another section too', () => {
+    expect(chooseSections(ROOT, 'Which actions need attention?', undefined, WORKSPACE_QUESTION_FALLBACK)).toEqual(['meta', 'control_tower', 'actions', 'attention_roles']);
+  });
+
+  it('stays out of a question about something else', () => {
+    expect(chooseSections(ROOT, 'Which channels convert?', undefined, WORKSPACE_QUESTION_FALLBACK)).not.toContain('attention_roles');
+  });
+});

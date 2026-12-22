@@ -166,20 +166,19 @@ export const PROVIDER_MODELS: Record<AiProvider, ModelOption[]> = {
     { id: 'gpt-3.5-turbo-16k', name: 'GPT-3.5 Turbo 16k', description: 'Extended context', category: 'GPT-3.5' },
   ],
   anthropic: [
-    // Current family. Newest first within the group — `mergeLiveModels` marks the
-    // first id it sees for a family as the latest one.
-    { id: 'claude-fable-5-1', name: 'Claude Fable 5.1', description: 'Most capable', category: 'Current' },
-    { id: 'claude-opus-5', name: 'Claude Opus 5', description: 'Deep reasoning', category: 'Current' },
-    { id: 'claude-sonnet-5', name: 'Claude Sonnet 5', description: 'Balanced performance', category: 'Current' },
-    { id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5', description: 'Fast and efficient', category: 'Current' },
+    // Newest first, the order a live list comes in, so the suggested models match.
+    // Retired models are left out: a request to one fails.
+    { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', description: 'Deep reasoning', category: 'Current' },
+    { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', description: 'Balanced performance', category: 'Current' },
+    { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', description: 'Most capable', category: 'Current' },
+    { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', description: 'Fast and efficient', category: 'Current' },
     // Still callable, no longer current.
-    { id: 'claude-opus-4-20250514', name: 'Claude Opus 4', description: 'Previous', category: 'Previous' },
-    { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4', description: 'Previous', category: 'Previous' },
-    { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', description: 'Previous', category: 'Previous' },
-    { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', description: 'Previous', category: 'Previous' },
-    { id: 'claude-3-opus-20240229', name: 'Claude 3 Opus', description: 'Previous', category: 'Previous' },
-    { id: 'claude-3-sonnet-20240229', name: 'Claude 3 Sonnet', description: 'Previous', category: 'Previous' },
-    { id: 'claude-3-haiku-20240307', name: 'Claude 3 Haiku', description: 'Previous', category: 'Previous' },
+    { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', description: 'Previous', category: 'Previous' },
+    { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', description: 'Previous', category: 'Previous' },
+    { id: 'claude-fable-5-1', name: 'Claude Fable 5.1', description: 'Previous', category: 'Previous' },
+    { id: 'claude-opus-5', name: 'Claude Opus 5', description: 'Previous', category: 'Previous' },
+    { id: 'claude-sonnet-5', name: 'Claude Sonnet 5', description: 'Previous', category: 'Previous' },
+    { id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5', description: 'Previous', category: 'Previous' },
   ],
   gemini: [
     // Gemini 2.0

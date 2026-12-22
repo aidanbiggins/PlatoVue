@@ -416,6 +416,7 @@ export const COUNTING_ARTICLES: HelpArticle[] = [
           'A next stage with no record for the candidate is not a pass. That is true whether the stage was skipped or never logged.',
           'If your data records nobody reaching a stage at all, a rate into that stage is unknown, not 0%.',
           'Rejections, withdrawals and offer declines never count as entering a funnel stage.',
+          'In Greenhouse, someone moved into Offer and then back to an earlier stage, with no offer ever sent, did not reach Offer. The move still shows on their own timeline.',
         ],
         links: [
           { label: 'Terms: reject, withdraw, decline', article: 'terminology' },
@@ -426,6 +427,7 @@ export const COUNTING_ARTICLES: HelpArticle[] = [
     ],
     sources: [
       'services/enrichment/stageEntry.ts (stageEnteredBy, groupStageEntries, collectStagesReached, visitCandidateStages)',
+      'services/undoneOffers.ts (withoutUndoneOffers)',
       'services/metricsEngine.ts (calculateStageConversion, calculateFunnelConversionMetrics, funnelStagesRecorded)',
       'Dropped: the claim that skipped stages count as progress. The code does the opposite.',
     ],

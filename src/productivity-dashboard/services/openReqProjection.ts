@@ -46,6 +46,9 @@ const cohortKeys = (req: Requisition) => {
   ];
 };
 
+/** Past cases a cohort needs before its rate is used for an estimate. */
+export const PROJECTION_COHORT_MINIMUM = 30;
+
 export function groupedFillProbability(groups: { count: number; passed: number; total: number }[], needed: number): number | null {
   if (!Number.isSafeInteger(needed) || needed < 0) return null;
   if (needed === 0) return 1;
@@ -147,7 +150,7 @@ export function createProjectionModel(stages: readonly string[]) {
         const ownValue = mine?.get(signal)?.get(source);
         const total = (value?.total || 0) - (ownValue?.total || 0);
         const passed = (value?.passed || 0) - (ownValue?.passed || 0);
-        if (total >= 30) {
+        if (total >= PROJECTION_COHORT_MINIMUM) {
           result = { total, passed, rate: (passed + 1) / (total + 2), cohort, feedback: signal !== 'all', source: !!source, key: keyFor(cohort, stage, destination, signal, source) };
           break search;
         }

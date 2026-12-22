@@ -4,6 +4,9 @@
 import { closedTopicResponse } from './askAccess';
 import {
   AskFactPack,
+  AttentionRolesPackSection,
+  BottleneckFactPack,
+  BottleneckStageSummary,
   IntentHandler,
   IntentResponse,
   FactCitation,
@@ -13,6 +16,7 @@ import {
 } from '../types/askTypes';
 import { isValid, parseISO } from 'date-fns';
 import { formatDateRange } from '../components/v2/format';
+import { DEFAULT_SLA_POLICIES } from '../types/slaTypes';
 import { BLUEPRINT_QUESTION_PATTERNS, parseBlueprintQuestion } from './blueprint/blueprintQuestion';
 import { blueprintAnswerMarkdown, blueprintLinkParams, chooseRole, rolesLine, sectionRoles, summaryFromSection } from './blueprint/blueprintAsk';
 import { formatDay, parseDay } from './blueprint/blueprintSummary';
@@ -142,7 +146,10 @@ function actionQueueLoaded(fp: AskFactPack): boolean {
   const actions = fp.actions;
   if (isUnavailable(actions)) return false;
   const summary = fp.control_tower?.action_summary;
-  if (!summary) return false;
+  if (!summary || summary.available === false) return false;
+  // Flagged loaded: a zero is a true zero (a scope with nothing open).
+  if (actions?.available === true) return true;
+  // A pack from before the flag: only a non-empty queue proves it was loaded.
   return summary.total_open > 0
     || (actions?.top_p0?.length ?? 0) > 0
     || (actions?.top_p1?.length ?? 0) > 0;
@@ -292,38 +299,133 @@ function calculateKeywordScore(query: string, keywords: string[]): number {
 // Handler: What's On Fire
 // ─────────────────────────────────────────────────────────────
 
+/** The cited key path of the stage with the most waits past SLA. */
+const MOST_BREACHED_COUNT_PATH = 'bottlenecks.summary.most_breached_stage.breach_count';
+
+type MostBreached =
+  | { byCount: true; display_name: string; breach_count: number; sla_hours: number; ranked: BottleneckStageSummary | null }
+  | { byCount: false; ranked: BottleneckStageSummary };
+
+/**
+ * The stage with the most waits past its SLA, over every stage
+ * (summary.most_breached_stage), with its top_stages entry when it has one
+ * for the median wait and share. A pack built before the count was carried
+ * has none; the page's first-ranked stage stands in, and the answer says
+ * that is its basis.
+ */
+function mostBreachedStage(b: BottleneckFactPack): MostBreached | null {
+  const most = b.summary?.most_breached_stage;
+  if (most) return { byCount: true, ...most, ranked: (b.top_stages ?? []).find(s => s.stage === most.stage) ?? null };
+  const first = b.top_stages?.[0];
+  return first ? { byCount: false, ranked: first } : null;
+}
+
+/**
+ * The open roles needing attention, as the phone's Today lists them; null
+ * when the pack has none (a pack built before the section, a filtered pack)
+ * or this member cannot open Open Req Status, where the list lives.
+ */
+function attentionRolesOf(fp: AskFactPack): AttentionRolesPackSection | null {
+  const section = fp.attention_roles;
+  if (!section || fp.meta?.access?.closed_sections?.includes('attention_roles')) return null;
+  return section;
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export const whatsOnFireHandler: IntentHandler = {
   intent_id: 'whats_on_fire',
   patterns: [
     /what('s| is) on fire/i,
     /\b(urgent|critical|burning|emergency)\b/i,
     /\bneeds? (urgent )?attention\b/i,
+    // "What should I focus on" leads with the same roles (owner decision 2026-12-21: one "needs attention" list).
+    /\b(what|where) should (i|we) focus\b/i,
   ],
   keywords: ['fire', 'urgent', 'critical', 'burning', 'emergency'],
   fact_keys_used: [
+    'attention_roles',
     'actions.top_p0',
     'control_tower.risk_summary.by_type.zombie',
     'control_tower.kpis.stalled_reqs',
+    'bottlenecks.summary.total_breaches',
+    'bottlenecks.summary.most_breached_stage',
+    'bottlenecks.top_stages',
   ],
   handler: (fp: AskFactPack): IntentResponse => {
     const p0Actions = fp.actions.top_p0;
     const zombieCount = fp.control_tower.risk_summary.by_type.zombie || 0;
     const stalledCount = fp.control_tower.kpis.stalled_reqs.value || 0;
+    // Stage stays past their SLA, as the Bottlenecks page counts them, with
+    // its SLA times: a candidate waiting past the SLA needs someone now.
+    const bottlenecks = fp.bottlenecks?.available ? fp.bottlenecks : null;
+    const breachCount = bottlenecks?.summary.total_breaches ?? 0;
+    // The roles needing attention lead: the phone's Today list, its order and its cut.
+    const roles = attentionRolesOf(fp);
+    const rolesPending = roles?.pending === true;
+    const roleCount = roles?.available ? roles.count : 0;
+    const rolesLink = buildDeepLink('View roles needing attention', 'open-req-status', fp, { view: 'attention' });
 
-    let md = `## What's on fire\n\n`;
+    // Titled by what it leads with: the roles when the pack has them.
+    let md = roles ? `## What needs attention\n\n` : `## What's on fire\n\n`;
 
-    if (p0Actions.length === 0 && zombieCount === 0 && stalledCount === 0) {
-      md += `**Good news!** Nothing critical requires immediate attention.\n`;
+    if (p0Actions.length === 0 && zombieCount === 0 && stalledCount === 0 && breachCount === 0 && roleCount === 0) {
+      // Not counted yet is not none: no all-clear until breaches and roles are counted.
+      const notYet = [
+        fp.bottlenecks?.pending ? 'Stage times are still being measured, so waits past SLA are not counted yet.' : null,
+        rolesPending ? 'Roles needing attention are still being worked out.' : null,
+      ].filter(Boolean);
+      if (notYet.length > 0) {
+        md += `No critical actions, zombie or stalled reqs. ${notYet.join(' ')} Ask again in a moment.\n`;
+      } else {
+        md += `**Good news!** Nothing critical requires immediate attention.\n`;
+        if (roles?.available) md += `\nNo open role needs attention by the open-role rules.\n`;
+      }
       return {
         answer_markdown: md,
         citations: [],
-        deep_links: [buildDeepLink('Open Command Center', 'control-tower', fp)],
+        deep_links: [buildDeepLink('Open Command Center', 'control-tower', fp), ...(roles?.available ? [rolesLink] : [])],
         suggested_questions: ['Show me risks', 'What should I work on?'],
       };
     }
 
     const citations: FactCitation[] = [];
     let citationIndex = 1;
+
+    // Roles needing attention: each with the finding that put it on the list.
+    if (roles?.available && roles.count > 0) {
+      md += `### Roles needing attention\n\n`;
+      md += `${roles.count} [${citationIndex}] of ${plural(roles.open_roles, 'open role')} [${citationIndex + 1}] need attention by the open-role rules.\n\n`;
+      citations.push(
+        { ref: `[${citationIndex}]`, key_path: 'attention_roles.count', label: 'Open roles needing attention', value: roles.count },
+        { ref: `[${citationIndex + 1}]`, key_path: 'attention_roles.open_roles', label: 'Open roles', value: roles.open_roles },
+      );
+      citationIndex += 2;
+      roles.top.forEach((role, i) => {
+        const signal = role.signals[0];
+        let line = `${i + 1}. **${role.req_title}**`;
+        if (signal) {
+          line += ` - ${signal.title}`;
+          if (signal.count !== null) {
+            line += `, ${plural(signal.count, 'application')} [${citationIndex}]`;
+            citations.push({
+              ref: `[${citationIndex}]`,
+              key_path: `attention_roles.top[${i}].signals[0].count`,
+              label: `${role.req_title} · ${signal.title}`,
+              value: signal.count,
+            });
+            citationIndex++;
+          }
+        }
+        md += `${line}\n`;
+      });
+      if (roles.count > roles.top.length) md += `\nThe rest are on Open Req Status.\n`;
+      md += `\n`;
+    } else if (rolesPending) {
+      md += `Roles needing attention are still being worked out.\n\n`;
+    } else if (roles?.available) {
+      md += `No open role needs attention by the open-role rules.\n\n`;
+    }
 
     // P0 Actions
     if (p0Actions.length > 0) {
@@ -362,6 +464,41 @@ export const whatsOnFireHandler: IntentHandler = {
           label: 'Stalled Reqs',
           value: stalledCount,
         });
+        citationIndex++;
+      }
+      md += `\n`;
+    }
+
+    // SLA breaches, and the stage with the most of them.
+    if (bottlenecks && breachCount > 0) {
+      md += `### SLA breaches\n\n`;
+      md += `- ${breachCount} time${breachCount === 1 ? '' : 's'} a candidate waited in a stage past its SLA [${citationIndex}]\n`;
+      citations.push({
+        ref: `[${citationIndex}]`,
+        key_path: 'bottlenecks.summary.total_breaches',
+        label: 'Waits past a stage SLA',
+        value: breachCount,
+      });
+      citationIndex++;
+      const worst = mostBreachedStage(bottlenecks);
+      if (worst && worst.byCount) {
+        const median = worst.ranked ? ` (median wait ${worst.ranked.median_hours.toFixed(0)}h)` : '';
+        md += `- Most waits past SLA: ${worst.display_name}, ${worst.breach_count} [${citationIndex}] past its ${worst.sla_hours}h SLA${median}\n`;
+        citations.push({
+          ref: `[${citationIndex}]`,
+          key_path: MOST_BREACHED_COUNT_PATH,
+          label: `${worst.display_name} waits past SLA`,
+          value: worst.breach_count,
+        });
+      } else if (worst) {
+        const stage = worst.ranked;
+        md += `- Ranked first on the Bottlenecks page: ${stage.display_name}, median wait ${stage.median_hours.toFixed(0)}h [${citationIndex}] against a ${stage.sla_hours}h SLA\n`;
+        citations.push({
+          ref: `[${citationIndex}]`,
+          key_path: 'bottlenecks.top_stages[0].median_hours',
+          label: `${stage.display_name} median hours`,
+          value: stage.median_hours,
+        });
       }
     }
 
@@ -369,8 +506,10 @@ export const whatsOnFireHandler: IntentHandler = {
       answer_markdown: md,
       citations: numberRepeatedLabels(citations),
       deep_links: [
+        ...(roleCount > 0 ? [rolesLink] : []),
         buildDeepLink('View all actions', 'control-tower', fp, { view: 'actions' }),
         buildDeepLink('View stalled reqs', 'control-tower', fp, { filter: 'stalled' }),
+        ...(bottlenecks && breachCount > 0 ? [buildDeepLink('View Bottlenecks & SLAs', 'bottlenecks', fp)] : []),
       ],
       suggested_questions: [
         'Why is time to offer high?',
@@ -521,6 +660,26 @@ export const topActionsHandler: IntentHandler = {
       return {
         answer_markdown: `## Top Actions\n\n${unavailableReason(actions, 'The action queue is not loaded in this data snapshot, so I cannot tell you how many actions are open.')}\n`,
         citations,
+        deep_links: [
+          buildDeepLink('View all actions', 'control-tower', fp, { view: 'actions' }),
+        ],
+        suggested_questions: [
+          'What\'s on fire?',
+          'Show me stalled reqs',
+          'What are my top risks?',
+        ],
+      };
+    }
+
+    if (summary.total_open === 0) {
+      return {
+        answer_markdown: `## Top Actions\n\nThere are no open actions in this scope [1].\n`,
+        citations: [{
+          ref: '[1]',
+          key_path: 'control_tower.action_summary.total_open',
+          label: 'Total Open Actions',
+          value: summary.total_open,
+        }],
         deep_links: [
           buildDeepLink('View all actions', 'control-tower', fp, { view: 'actions' }),
         ],
@@ -684,20 +843,25 @@ export const whyTimeToOfferHandler: IntentHandler = {
 // Handler: Why HM Latency
 // ─────────────────────────────────────────────────────────────
 
+/** "Which hiring managers are slowest?", "who is slowest": a question about people, answered per manager. */
+const HM_RANKING_QUESTION = /\b(which|who|slowest|rank|ranking|each|per)\b/i;
+
 export const whyHMLatencyHandler: IntentHandler = {
   intent_id: 'why_hm_latency',
   patterns: [
     /\b(hm|hiring manager) (latency|delay)/i,
     /manager.*(delays?|slow|waiting)/i,
     /feedback.*(time|delay|waiting)/i,
+    /\bslow(est|er)?\b[^?]*\b(hiring managers?|hms?)\b/i,
   ],
   keywords: ['hm latency', 'manager delays', 'feedback time', 'hiring manager'],
   fact_keys_used: [
     'explain.hm_latency',
     'control_tower.kpis.hm_latency',
     'actions.by_owner_type.hiring_manager',
+    'hiring_manager_ownership.open_reqs_by_hm',
   ],
-  handler: (fp: AskFactPack): IntentResponse => {
+  handler: (fp: AskFactPack, query?: string): IntentResponse => {
     const explain = fp.explain.hm_latency;
     const kpi = fp.control_tower.kpis.hm_latency;
     const hmActions = fp.actions?.by_owner_type?.hiring_manager ?? 0;
@@ -727,6 +891,33 @@ export const whyHMLatencyHandler: IntentHandler = {
       md += `${unavailableReason(explain, 'Hiring manager latency is not loaded in this data snapshot, so there is no response time to report.')}\n\n`;
     } else {
       md += `No hiring manager feedback was timestamped in this window, so there is no average response time to report (n=${kpi.n}).\n\n`;
+    }
+
+    // Asked who is slowest: each manager's own average, slowest first, from
+    // the managers with open reqs (hiring_manager_ownership). Ties at the top
+    // are named together rather than one picked.
+    const ownership = fp.hiring_manager_ownership;
+    const ranked = (ownership?.available ? ownership.open_reqs_by_hm : [])
+      .map((hm, index) => ({ hm, index }))
+      .filter((row): row is { hm: typeof row.hm & { avg_hm_latency: number }; index: number } => typeof row.hm.avg_hm_latency === 'number')
+      .sort((a, b) => b.hm.avg_hm_latency - a.hm.avg_hm_latency);
+    if (query && HM_RANKING_QUESTION.test(query) && ranked.length > 0) {
+      const slowest = ranked[0].hm.avg_hm_latency;
+      const tied = ranked.filter(r => r.hm.avg_hm_latency === slowest);
+      const ref = citations.length + 1;
+      md += `### Slowest to give feedback\n\n`;
+      md += `**${tied.map(r => r.hm.hm_label).join(', ')}** ${tied.length === 1 ? 'is' : 'are'} slowest, at ${slowest.toFixed(2)} days on average [${ref}]\n\n`;
+      citations.push({
+        ref: `[${ref}]`,
+        key_path: `hiring_manager_ownership.open_reqs_by_hm[${tied[0].index}].avg_hm_latency`,
+        label: `${tied[0].hm.hm_label} average feedback time`,
+        value: slowest,
+      });
+      md += `| Hiring manager | Avg feedback time | Open reqs |\n|---|---|---|\n`;
+      ranked.slice(0, 10).forEach(r => {
+        md += `| ${r.hm.hm_label} | ${r.hm.avg_hm_latency.toFixed(2)}d | ${r.hm.open_req_count} |\n`;
+      });
+      md += `\n_Hiring managers with open reqs._\n\n`;
     }
 
     md += `### Pending HM Actions\n`;
@@ -868,25 +1059,34 @@ export const stalledReqsHandler: IntentHandler = {
 // Handler: Forecast Gap
 // ─────────────────────────────────────────────────────────────
 
+/** "How many open reqs do we have?", "number of open roles". */
+const OPEN_REQ_COUNT_QUESTION = /\b(how many|number of|count of|total) open (reqs?|requisitions?|roles|positions|jobs)\b/i;
+
 export const forecastGapHandler: IntentHandler = {
   intent_id: 'forecast_gap',
   patterns: [
     /\b(forecast|prediction|pipeline gap)\b/i,
     /will we (hit|meet|make).*(goal|target)/i,
     /hiring (forecast|prediction)/i,
+    // The count of open reqs is this answer's first number (forecast.open_reqs).
+    OPEN_REQ_COUNT_QUESTION,
   ],
   keywords: ['forecast', 'will we hit goal', 'pipeline gap', 'prediction'],
   fact_keys_used: [
     'forecast',
   ],
-  handler: (fp: AskFactPack): IntentResponse => {
+  handler: (fp: AskFactPack, query?: string): IntentResponse => {
     const forecast = fp.forecast;
-
-    let md = `## Hiring Forecast\n\n`;
     const citations: FactCitation[] = [];
 
+    // "How many open reqs?" is answered first, then the forecast around it.
+    const countAsked = !!query && OPEN_REQ_COUNT_QUESTION.test(query);
+    let md = countAsked
+      ? `## Open reqs\n\n**${forecast.open_reqs} open req${forecast.open_reqs === 1 ? '' : 's'}** [1]\n\n`
+      : `## Hiring Forecast\n\n`;
+
     md += `### Pipeline Summary\n`;
-    md += `- **Open Reqs:** ${forecast.open_reqs} [1]\n`;
+    if (!countAsked) md += `- **Open Reqs:** ${forecast.open_reqs} [1]\n`;
     citations.push({
       ref: '[1]',
       key_path: 'forecast.open_reqs',
@@ -1845,7 +2045,8 @@ export const hmWithMostOpenReqsHandler: IntentHandler = {
 export const bottleneckAnalysisHandler: IntentHandler = {
   intent_id: 'bottleneck_analysis',
   patterns: [
-    /\b(bottleneck|sla|breach)\b/i,
+    // Plurals too: the help list itself suggests "Bottlenecks".
+    /\b(bottlenecks?|sla|breach(es)?)\b/i,
     /where.*(time|slow)/i,
     /why.*(slow|delay)/i,
     /stage.*(delay|breach|slow)/i,
@@ -1853,10 +2054,36 @@ export const bottleneckAnalysisHandler: IntentHandler = {
   keywords: ['bottleneck', 'sla', 'breach', 'slow', 'delay', 'time going', 'stage time'],
   fact_keys_used: [
     'bottlenecks',
+    'velocity.bottleneck_stage',
+    'velocity.funnel',
   ],
   handler: (fp: AskFactPack): IntentResponse => {
     const bottlenecks = fp.bottlenecks;
     const citations: FactCitation[] = [];
+
+    // "The bottleneck" has two honest readings, and the app shows both: the
+    // stage that loses the most of the candidates who reach it (Velocity,
+    // velocity.bottleneck_stage) and the stage the Bottlenecks page ranks
+    // first against its SLA. The answer names each with its basis rather
+    // than picking one.
+    const passThroughLine = (ref: number): string => {
+      const stage = fp.velocity?.bottleneck_stage;
+      const index = stage ? (fp.velocity.funnel ?? []).findIndex(f => f.stage === stage) : -1;
+      const step = index >= 0 ? fp.velocity.funnel[index] : null;
+      if (!stage || !step || step.conversion_rate === null) return '';
+      // The name the SLA table gives it; with no timed stays (or outside the
+      // five ranked), the default policy's name for it, never the raw key.
+      const name = (bottlenecks.top_stages ?? []).find(t => t.stage === stage)?.display_name
+        ?? DEFAULT_SLA_POLICIES.find(p => p.stage_key === stage)?.display_name
+        ?? stage;
+      citations.push({
+        ref: `[${ref}]`,
+        key_path: `velocity.funnel[${index}].conversion_rate`,
+        label: `${name} pass-through`,
+        value: step.conversion_rate,
+      });
+      return `- **By pass-through:** ${name} moves on the smallest share of the candidates who reach it, ${(step.conversion_rate * 100).toFixed(0)}% [${ref}]\n`;
+    };
 
     // Check if bottleneck data is available. The advice follows what the
     // pack says stood in the way, as the Bottlenecks page's does: the coverage
@@ -1893,6 +2120,10 @@ export const bottleneckAnalysisHandler: IntentHandler = {
         value: bottlenecks.coverage.is_sufficient ? 1 : 0,
       });
 
+      // The pass-through reading needs no stage timing, so it still stands.
+      const passThrough = passThroughLine(2);
+      if (passThrough) md += `\n\n${passThrough}`;
+
       return {
         answer_markdown: md,
         citations,
@@ -1909,25 +2140,46 @@ export const bottleneckAnalysisHandler: IntentHandler = {
 
     // Build response with bottleneck data
     let md = `## Bottleneck Analysis\n\n`;
+    let citationIndex = 1;
 
-    const top = bottlenecks.top_stages[0];
-    if (top) {
-      md += `**Biggest bottleneck:** ${top.display_name} with a `;
-      md += `${(top.breach_rate * 100).toFixed(0)}% SLA breach rate [1]\n\n`;
-      md += `Median dwell time is ${top.median_hours.toFixed(0)}h vs SLA of ${top.sla_hours}h.\n\n`;
-
+    const worst = mostBreachedStage(bottlenecks);
+    if (worst && worst.byCount) {
+      const { ranked } = worst;
+      md += `- **By SLA breaches:** ${worst.display_name} has the most waits past SLA, ${worst.breach_count} [${citationIndex}] past its ${worst.sla_hours}h SLA`;
+      md += ranked ? ` (${(ranked.breach_rate * 100).toFixed(0)}% of its waits; median wait ${ranked.median_hours.toFixed(0)}h)\n` : `\n`;
       citations.push({
-        ref: '[1]',
-        key_path: 'bottlenecks.top_stages[0].breach_rate',
-        label: `${top.display_name} Breach Rate`,
-        value: Math.round(top.breach_rate * 100),
+        ref: `[${citationIndex}]`,
+        key_path: MOST_BREACHED_COUNT_PATH,
+        label: `${worst.display_name} waits past SLA`,
+        value: worst.breach_count,
       });
+      citationIndex++;
+    } else if (worst) {
+      // A pack without per-stage counts: the page's own ranking, named as such.
+      const stage = worst.ranked;
+      md += `- **Against its SLA:** ${stage.display_name}, where ${(stage.breach_rate * 100).toFixed(0)}% [${citationIndex}] of waits ran past its ${stage.sla_hours}h SLA `;
+      md += `(median wait ${stage.median_hours.toFixed(0)}h). The Bottlenecks page ranks it first by wait against SLA, share past it, and how many candidates\n`;
+      // The fraction itself: a rounded percent cited against it fails the check and takes the line with it.
+      citations.push({
+        ref: `[${citationIndex}]`,
+        key_path: 'bottlenecks.top_stages[0].breach_rate',
+        label: `${stage.display_name} share of waits past SLA`,
+        value: stage.breach_rate,
+      });
+      citationIndex++;
     }
+    const passThrough = passThroughLine(citationIndex);
+    if (passThrough) {
+      md += passThrough;
+      citationIndex++;
+    }
+    md += `\n`;
 
     // Summary stats
     const summary = bottlenecks.summary;
+    const totalRef = citationIndex;
     md += `### Summary\n\n`;
-    md += `- **Total breaches:** ${summary.total_breaches} [2]\n`;
+    md += `- **Total breaches:** ${summary.total_breaches} [${totalRef}]\n`;
     md += `- **Total breach hours:** ${summary.total_breach_hours.toFixed(0)}h\n`;
 
     if (summary.worst_owner_type) {
@@ -1940,7 +2192,7 @@ export const bottleneckAnalysisHandler: IntentHandler = {
     md += `  - Recruiter: ${recruiterBreaches}\n\n`;
 
     citations.push({
-      ref: '[2]',
+      ref: `[${totalRef}]`,
       key_path: 'bottlenecks.summary.total_breaches',
       label: 'Total Breaches',
       value: summary.total_breaches,
@@ -2064,6 +2316,14 @@ export function resolveMonthRange(query: string, now: Date = new Date()): { keys
   return null;
 }
 
+/**
+ * "4 people hired": the series counts hire dates (hired_at), not start dates,
+ * so the answer says hired, never started.
+ */
+function hiredCount(n: number): string {
+  return `${n} ${n === 1 ? 'person' : 'people'} hired`;
+}
+
 function monthLabel(key: string): string {
   const [y, m] = key.split('-').map(Number);
   const name = MONTH_NAMES[m - 1];
@@ -2132,7 +2392,7 @@ export const hiresInMonthHandler: IntentHandler = {
 
       if (matchedWindow && matchedWindow.hires === total) {
         // Cite the precomputed window: its value IS the headline number.
-        md += `**${total} hire${total === 1 ? '' : 's'}** started in ${range.label} [1]\n\n`;
+        md += `**${hiredCount(total)}** in ${range.label} [1]\n\n`;
         citations.push({
           ref: '[1]',
           key_path: `velocity.hires_windows.${matchedWindow.name}.hires`,
@@ -2144,13 +2404,13 @@ export const hiresInMonthHandler: IntentHandler = {
       } else {
         // No precomputed total for this window: cite every month summed, so
         // each cited value matches the Fact Pack entry it points at.
-        md += `**${total} hire${total === 1 ? '' : 's'}** started in ${range.label}, the sum of the months below\n\n`;
+        md += `**${hiredCount(total)}** in ${range.label}, the sum of the months below\n\n`;
         md += `| Month | Hires |\n|-------|-------|\n`;
         rows.forEach((r, i) => {
           md += `| ${monthLabel(r.month)} | ${r.hires} [${i + 1}] |\n`;
           citations.push({
             ref: `[${i + 1}]`,
-            key_path: `velocity.hires_by_month[${index.get(r.month)}]`,
+            key_path: `velocity.hires_by_month[${index.get(r.month)}].hires`,
             label: `Hires ${monthLabel(r.month)}`,
             value: r.hires,
           });
@@ -2190,10 +2450,10 @@ export const hiresInMonthHandler: IntentHandler = {
     if (idx >= 0) {
       const row = series[idx];
       md += `## Hires in ${monthLabel(row.month)}\n\n`;
-      md += `**${row.hires} hire${row.hires === 1 ? '' : 's'}** started in ${monthLabel(row.month)} [1]\n\n`;
+      md += `**${hiredCount(row.hires)}** in ${monthLabel(row.month)} [1]\n\n`;
       citations.push({
         ref: '[1]',
-        key_path: `velocity.hires_by_month[${idx}]`,
+        key_path: `velocity.hires_by_month[${idx}].hires`,
         label: `Hires ${monthLabel(row.month)}`,
         value: row.hires,
       });
@@ -2206,7 +2466,7 @@ export const hiresInMonthHandler: IntentHandler = {
           : `${dir.charAt(0).toUpperCase()}${dir.slice(1)} ${Math.abs(delta)} versus ${monthLabel(prev.month)} (${prev.hires}) [2]\n\n`;
         citations.push({
           ref: '[2]',
-          key_path: `velocity.hires_by_month[${idx - 1}]`,
+          key_path: `velocity.hires_by_month[${idx - 1}].hires`,
           label: `Hires ${monthLabel(prev.month)}`,
           value: prev.hires,
         });
@@ -2227,7 +2487,7 @@ export const hiresInMonthHandler: IntentHandler = {
       if (citeEachMonth) {
         citations.push({
           ref: `[${i + 1}]`,
-          key_path: `velocity.hires_by_month[${i}]`,
+          key_path: `velocity.hires_by_month[${i}].hires`,
           label: `Hires ${monthLabel(r.month)}`,
           value: r.hires,
         });
@@ -2256,6 +2516,13 @@ export const hiresInMonthHandler: IntentHandler = {
 // Handler: Offer Accept Rate
 // ─────────────────────────────────────────────────────────────
 
+/**
+ * "How many offers?", "how many offers did we make?", "number of offers
+ * extended". Not offers still waiting, accepted, turned down or lost: those are
+ * other counts, and this answer's headline would be the wrong number.
+ */
+const OFFER_COUNT_QUESTION = /\b(how many|number of|count of|total) offers\b(?![^?]*\b(pending|waiting|open|outstanding|still|accept\w*|declin\w*|turn(ed)? down|reject\w*|rescind\w*|withdr\w*|los[et])\b)/i;
+
 export const offerAcceptRateHandler: IntentHandler = {
   intent_id: 'offer_accept_rate',
   patterns: [
@@ -2263,6 +2530,8 @@ export const offerAcceptRateHandler: IntentHandler = {
     /\boffers?\b[^?]*\b(accepted|acceptance)\b/i,
     /how many offers?[^?]*\baccept/i,
     /\bcandidates?\b[^?]*\baccepted (our|the|an) offer\b/i,
+    // The count of offers extended is in this answer (control_tower.kpis.offer_count).
+    OFFER_COUNT_QUESTION,
   ],
   keywords: ['accept rate', 'acceptance rate', 'offers accepted', 'offer accept'],
   fact_keys_used: [
@@ -2270,13 +2539,26 @@ export const offerAcceptRateHandler: IntentHandler = {
     'control_tower.kpis.offer_count',
     'meta.data_window',
   ],
-  handler: (fp: AskFactPack): IntentResponse => {
+  handler: (fp: AskFactPack, query?: string): IntentResponse => {
     const kpi = fp.control_tower.kpis.accept_rate;
     const offerKpi = fp.control_tower.kpis.offer_count;
     const citations: FactCitation[] = [];
     const window = windowPhrase(fp);
     let md = `## Offer accept rate\n\n`;
     let citationIndex = 1;
+
+    // "How many offers did we make?": the count first, then how they landed.
+    const countAsked = !!query && OFFER_COUNT_QUESTION.test(query) && offerKpi?.value !== null && offerKpi?.value !== undefined;
+    if (countAsked) {
+      md = `## Offers extended\n\n**${offerKpi.value} offer${offerKpi.value === 1 ? '' : 's'}** extended in ${window} [${citationIndex}]\n\n`;
+      citations.push({
+        ref: `[${citationIndex}]`,
+        key_path: 'control_tower.kpis.offer_count.value',
+        label: 'Offers extended',
+        value: offerKpi.value,
+      });
+      citationIndex++;
+    }
 
     if (kpi?.value !== null && kpi?.value !== undefined) {
       md += `**${formatMetric(kpi.value, kpi.unit)}** of offers were accepted in ${window} [${citationIndex}]\n\n`;
@@ -2315,7 +2597,7 @@ export const offerAcceptRateHandler: IntentHandler = {
         : `Only ${n} offer${n === 1 ? '' : 's'} with a recorded decision in ${window} — too few to show an accept rate, so no rate is shown.\n\n`;
     }
 
-    if (offerKpi?.value !== null && offerKpi?.value !== undefined) {
+    if (!countAsked && offerKpi?.value !== null && offerKpi?.value !== undefined) {
       md += `Offers extended in ${window}: ${offerKpi.value} [${citationIndex}]\n`;
       citations.push({
         ref: `[${citationIndex}]`,

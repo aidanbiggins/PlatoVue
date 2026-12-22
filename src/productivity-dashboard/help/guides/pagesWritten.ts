@@ -204,14 +204,14 @@ export const WRITTEN_PAGE_ARTICLES: HelpArticle[] = [
       {
         heading: 'Outreach by company',
         bullets: [
-          'The company is the one on each person\'s Juicebox shortlist profile: where they worked when they were shortlisted. Past employers are not in Juicebox\'s data, so someone who left Soylent for Umbrella counts under Umbrella.',
-          'Names are shown exactly as Juicebox spells them. "Soylent" and "Soylent Systems" are two lines.',
-          'Type in Find companies to add names together. "soylent, hooli" adds every company whose name contains either word, in any case, and lists each name it added. Select the total to see the weekly rows behind it.',
+          'The company is the one on each person\'s Juicebox shortlist profile: where they worked when they were shortlisted. Past employers are not in Juicebox\'s data, so someone who left Acme for Hooli counts under Hooli.',
+          'Names are shown exactly as Juicebox spells them. "Acme" and "Acme Corp" are two lines.',
+          'Type in Find companies to add names together. "acme, hooli" adds every company whose name contains either word, in any case, and lists each name it added. Select the total to see the weekly rows behind it.',
           'Put into outreach counts enrollments. Someone put into two sequences counts twice, as everywhere else on this page.',
           'Share is of everyone put into outreach in the same weeks, under the same Recruiters filter.',
           'People with no Juicebox shortlist profile show as No Juicebox profile, so the companies add up to all outreach.',
           'Company weeks are read on their own after each sync. A week not read yet is left out and the note under the table says so. It is never counted as 0.',
-          'Ask PlatoVue and the Claude connector answer from the same numbers. Name the companies in the question, for example "What share of outreach went to Soylent or Hooli?"',
+          'Ask PlatoVue and the Claude connector answer from the same numbers. Name the companies in the question, for example "What share of outreach went to Acme or Hooli?"',
         ],
       },
       {

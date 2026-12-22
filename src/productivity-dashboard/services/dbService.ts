@@ -1094,6 +1094,9 @@ function rawCounts(raw: RawRowSet): FetchMeta['counts'] {
  * Returns RAW rows: the caller decides where to pay for date rehydration and
  * enrichment (the ingest Worker, off the main thread, for the dashboard).
  */
+// `existingDemo`: the organization already holds example data, by the
+// server's flag (migration 133) or this browser's record (exampleDataFlag.ts).
+// Its rows may then be replaced; a Greenhouse connection still refuses.
 export async function assertDemoImportSafe(orgId: string, existingDemo: boolean): Promise<void> {
     if (!supabase || !orgId) throw new Error('Cannot verify this organization is safe for demo data. Please try again.');
     const integration = await boundedQuery(supabase.from('gh_integrations').select('id').eq('organization_id', orgId).limit(1), 'ATS connection check');

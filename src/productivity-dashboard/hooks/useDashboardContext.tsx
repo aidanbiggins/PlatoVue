@@ -6,6 +6,7 @@ import { FULL_ACCESS, applyFilterLock, fetchMyAccess, followsHiringManagerTeam, 
 import { loadOrgStructure } from '../services/orgStructureService';
 import { reviewQueueIds, withoutReviewQueues } from '../services/requisitionPurpose';
 import { withoutRemovedApplications } from '../services/removedInAts';
+import { withoutUndoneOffers } from '../services/undoneOffers';
 import { bookedKitsOf, finalInterviewsRecorded, interviewStagesRecorded, type InterviewStagesRecorded } from '../services/interviewCalendarService';
 import { getSourceCreditId } from '../services/enrichment/selectors';
 import type { ProductivityRunInputs } from '../services/recruiterProductivityService';
@@ -830,14 +831,15 @@ export interface DashboardContextType {
 /**
  * `withoutRemovedApplications` over the loaded store: applications a
  * Greenhouse presence sweep found deleted in the ATS leave with every event
- * of theirs. Keyed on the rows, so a store whose candidates, events and
+ * of theirs, then `withoutUndoneOffers`: a move into Offer that was moved
+ * back with no offer ever sent reaches no stage. Keyed on the rows, so a store whose candidates, events and
  * snapshot events did not change hands back the same arrays, and with
  * nothing removed the store itself comes back.
  */
 export function useWithoutRemovedApplications(store: DashboardState['dataStore']): DashboardState['dataStore'] {
   const { candidates, events, snapshotEvents } = store;
   const rows = useMemo(
-    () => withoutRemovedApplications({ candidates, events, snapshotEvents }),
+    () => withoutUndoneOffers(withoutRemovedApplications({ candidates, events, snapshotEvents })),
     [candidates, events, snapshotEvents]
   );
   return useMemo(

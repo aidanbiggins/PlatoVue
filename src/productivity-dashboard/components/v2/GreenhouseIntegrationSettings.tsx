@@ -24,6 +24,8 @@ import { PanelTitle } from './HeadingsV2';
 import { SettingsLink, SettingsRow, SettingsSaveBar, SettingsSection, SettingsSwitchRow } from './SettingsSection';
 import { formatDate } from './format';
 import { trackEvent } from '../../services/analyticsService';
+import { readExampleDataFlag } from '../../services/exampleDataFlag';
+import { handOffFirstSync } from '../../services/ghFirstSync';
 import { DashboardContext } from '../../hooks/dashboardContextObject';
 import { useIsMobile } from '../../hooks/useIsMobile';
 
@@ -63,6 +65,12 @@ export function GreenhouseIntegrationSettings() {
   // A phone keeps Replace credential in the card's ⋯; it waits while a sync runs.
   const phone = useIsMobile();
   const [syncRunning, setSyncRunning] = useState(false);
+  // Whether this browser holds any rows for the org, read when a connect
+  // finishes (after Connect removed example data, the count is back to 0).
+  // Optional: the component tests render this page without the provider.
+  const dashboard = useContext(DashboardContext);
+  const heldRowsRef = useRef(0);
+  heldRowsRef.current = dashboard?.state.dataStore?.requisitions?.length ?? 0;
 
   // Rehydrate the connected/discovered state on mount. Without this the
   // component always shows the empty "paste your API key" form, even when
@@ -158,8 +166,12 @@ export function GreenhouseIntegrationSettings() {
       return;
     }
     if (await discover({ 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` })) {
+      // A first connection in an empty workspace: the waiting screen at '/'
+      // takes the first pull (and the warning). Otherwise, or when nothing
+      // takes it, the pull starts here as before.
+      const handedOff = created && heldRowsRef.current === 0 && !!orgId && handOffFirstSync({ orgId, warning });
       setConnectWarning(warning);
-      setAutoStartSync(created);
+      setAutoStartSync(created && !handedOff);
       setStep('discovered');
     }
   };
@@ -288,7 +300,20 @@ function HarvestV3Credentials({
   const [warning, setWarning] = useState<string | null>(null);
   // Optional: the component tests render this form without the provider.
   const dashboard = useContext(DashboardContext);
-  const showingExample = mode === 'connect' && dashboard?.state.dataStore?.importSource === 'demo';
+  // The server's example-data flag (migration 133), read here as well: in a
+  // browser that never loaded the example data, or before its rows have
+  // loaded, the connect must still remove them first. When the server
+  // answers it decides, since the connect deletes what it calls example data.
+  const [serverExample, setServerExample] = useState<boolean | null>(null);
+  useEffect(() => {
+    setServerExample(null);
+    if (mode !== 'connect' || !orgId) return;
+    let cancelled = false;
+    void readExampleDataFlag(orgId).then(flag => { if (!cancelled) setServerExample(flag); });
+    return () => { cancelled = true; };
+  }, [mode, orgId]);
+  const showingExample = mode === 'connect'
+    && (serverExample !== null ? serverExample : dashboard?.state.dataStore?.importSource === 'demo');
 
   useEffect(() => {
     let cancelled = false;

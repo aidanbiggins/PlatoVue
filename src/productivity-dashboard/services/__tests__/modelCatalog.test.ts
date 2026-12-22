@@ -52,19 +52,20 @@ describe('static fallback', () => {
   it('ships the Claude 5 family as the current Anthropic models', () => {
     const ids = PROVIDER_MODELS.anthropic.map(m => m.id);
     expect(ids.slice(0, 4)).toEqual([
-      'claude-fable-5-1',
-      'claude-opus-5',
-      'claude-sonnet-5',
-      'claude-haiku-4-5-20251001',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+      'claude-fable-5-2',
+      'claude-haiku-5-5',
     ]);
-    // The older models stay selectable, labelled as previous.
-    expect(PROVIDER_MODELS.anthropic.find(m => m.id === 'claude-3-opus-20240229')?.category).toBe('Previous');
+    // Older callable models stay selectable, labelled as previous; retired ones do not.
+    expect(PROVIDER_MODELS.anthropic.find(m => m.id === 'claude-opus-5')?.category).toBe('Previous');
+    expect(ids.some(id => /^claude-(3|(opus|sonnet)-4-2025)/.test(id))).toBe(false);
   });
 
   it('marks the first model of each family as latest', () => {
     const rows = staticModels('anthropic');
     expect(rows.find(r => r.id === 'claude-opus-5')?.latest).toBe(true);
-    expect(rows.find(r => r.id === 'claude-3-5-sonnet-20241022')?.latest).toBe(true);
+    expect(rows.find(r => r.id === 'claude-sonnet-5')?.latest).toBe(true);
     // A second snapshot of the same family is not the latest one.
     const openai = staticModels('openai');
     expect(openai.find(r => r.id === 'gpt-5.2')?.latest).toBe(true);
@@ -271,8 +272,8 @@ describe('suggestLaneDefaults', () => {
 
   it('suggests from the built-in catalog when no live list has arrived', () => {
     expect(suggestLaneDefaults('anthropic', [])).toEqual({
-      quick: 'claude-haiku-4-5-20251001',
-      deep: 'claude-fable-5-1',
+      quick: 'claude-haiku-5-5',
+      deep: 'claude-opus-5-6',
     });
     expect(suggestLaneDefaults('openai', [])).toEqual({ quick: 'o3-mini', deep: 'gpt-5.2' });
   });

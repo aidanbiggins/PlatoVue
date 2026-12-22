@@ -18,6 +18,7 @@ import {
 import { SEO } from '../SEO';
 import { IconTile, PublicHeading, PublicPageShell } from './PublicPageShell';
 import { BUTTON, CHIP, TONE } from './landingUi';
+import { OpenSource } from './sections/OpenSource';
 import { SIGN_IN_PATH, SIGN_UP_PATH } from './landingLabels';
 import { signupDoorsLine, useSignupDoors } from '../../lib/signupDoors';
 
@@ -115,8 +116,10 @@ export function AboutPage() {
         </section>
       </div>
 
+      <div className="mt-10"><OpenSource /></div>
+
       {/* ── Where this is going / CTA ── */}
-      <section aria-labelledby="about-vision" className="lp-glow relative mt-20 overflow-hidden border-t border-border py-16 lg:py-24">
+      <section aria-labelledby="about-vision" className="lp-glow relative mt-10 overflow-hidden border-t border-border py-16 lg:py-24">
         <div className="lp-container">
           <div className="glass-panel p-6 md:p-10">
             <p className="mb-2 text-sm font-medium text-muted-foreground">Vision</p>
@@ -158,7 +161,7 @@ const PRINCIPLES = [
   { icon: ShieldCheck, title: "It doesn't guess", description: "Every number opens the rows behind it. When the data can't support a claim, PlatoVue says so." },
   { icon: Eye, title: 'It explains, then it acts', description: 'Every number links to the driver behind it. Every driver links to a next step. The gap between "here\'s what happened" and "here\'s what to do" is one click.' },
   { icon: Database, title: 'It handles dirty data on purpose', description: "Real ATS exports have missing dates, inconsistent columns, and duplicate records. PlatoVue ingests what you have, maps what it can, never invents a date, and shows you what is missing." },
-  { icon: ShieldCheck, title: 'Your data stays yours', description: "Candidate names show only to people an admin has granted access, and never go into share links, downloads or the data sent to AI. AI keys are kept for the browser session or saved to your account, encrypted on PlatoVue's server. Each organization's data is isolated at the database with row-level security." },
+  { icon: ShieldCheck, title: 'Your data stays yours', description: "Candidate names show only to people an admin has granted access, and PlatoVue never adds them to share links, downloads or the data sent to AI. AI keys are kept for the browser session or saved to your account, encrypted on PlatoVue's server. Each organization's data is isolated at the database with row-level security." },
   { icon: Sparkles, title: 'AI that reads, never writes', description: "AI summarizes, drafts, and frames decisions — but it never computes the numbers. Every fact comes from the deterministic engine first. AI just helps you communicate it." },
 ];
 

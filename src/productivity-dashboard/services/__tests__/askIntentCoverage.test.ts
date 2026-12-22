@@ -280,6 +280,25 @@ describe('unavailable sections are not reported as zeros', () => {
     expect(r.answer_markdown).not.toContain('**12 open actions**');
   });
 
+  it('topActionsHandler says a loaded, empty queue has no open actions (a locked scope with nothing open)', () => {
+    const fp = makeFactPack();
+    fp.control_tower.action_summary = { available: true, total_open: 0, p0_count: 0, p1_count: 0, p2_count: 0 };
+    fp.actions = { available: true, top_p0: [], top_p1: [], by_owner_type: { recruiter: 0, hiring_manager: 0, ta_ops: 0 } };
+    const r = topActionsHandler.handler(fp);
+    expect(r.answer_markdown).toContain('There are no open actions in this scope');
+    expect(r.answer_markdown).not.toContain('not loaded');
+    expectCitationsGrounded(r.citations, fp);
+  });
+
+  it('whyHMLatencyHandler counts zero HM actions from a loaded, empty queue', () => {
+    const fp = makeFactPack();
+    fp.control_tower.action_summary = { available: true, total_open: 0, p0_count: 0, p1_count: 0, p2_count: 0 };
+    fp.actions = { available: true, top_p0: [], top_p1: [], by_owner_type: { recruiter: 0, hiring_manager: 0, ta_ops: 0 } };
+    const r = whyHMLatencyHandler.handler(fp);
+    expect(r.answer_markdown).toContain('0 actions awaiting HM response');
+    expect(r.answer_markdown).not.toContain('cannot count actions');
+  });
+
   it('topActionsHandler still reports a loaded queue', () => {
     const fp = makeFactPack();
     const r = topActionsHandler.handler(fp);

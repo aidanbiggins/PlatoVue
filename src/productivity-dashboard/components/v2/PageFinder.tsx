@@ -19,6 +19,8 @@ import { cn } from '../../../lib/utils';
 import { KEYBOARD_SHORTCUTS, matchFinder, type FinderItem, type FinderTarget } from './pageFinderIndex';
 import { entityFinderItem, matchEntityFinder, type EntityFinderEntry } from './entityFinderIndex';
 import { handHelpQuery } from './help/helpQueryHandoff';
+import { trackEvent } from '../../services/analyticsService';
+import { finderPickKind, markNavVia } from '../../services/tabViewPayload';
 
 interface PageFinderProps {
   open: boolean;
@@ -83,6 +85,9 @@ export function PageFinder({ open, onClose, index, entities, onGo, initialView =
     if (!item) return;
     if (item.target.kind === 'shortcuts') { setView('shortcuts'); return; }
     if (item.key === 'help-search') handHelpQuery(query);
+    // The kind of result only: never the query, never the address (services/tabViewPayload).
+    trackEvent('finder_pick', { kind: finderPickKind(item) });
+    markNavVia('finder');
     onClose();
     onGo(item.target);
   };

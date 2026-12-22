@@ -5,7 +5,7 @@ describe('starter questions', () => {
   it('keeps the neutral wording routed to the intents the old wording reached', () => {
     const intentFor = (q: string) => matchIntent(q, ALL_HANDLERS)?.intent_id;
     expect(intentFor('What needs attention this week?')).toBe('whats_on_fire');
-    expect(intentFor('What is driving time to offer?')).toBe('why_time_to_offer');
+    expect(intentFor('What is our median time to fill?')).toBe('time_to_fill');
     expect(intentFor('Which hiring managers are slowest to give feedback?')).toBe('why_hm_latency');
   });
 

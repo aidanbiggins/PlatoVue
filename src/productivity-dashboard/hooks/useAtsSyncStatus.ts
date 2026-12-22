@@ -41,6 +41,8 @@ export interface AtsSyncResource {
   rowsPersisted: number;
   pagesFetched: number;
   completedAt: Date | null;
+  /** When the resource's current pass started (a delta pass restarts it). */
+  startedAt?: Date | null;
   /** 'delta' when the last pass only pulled changes; rowsPersisted is then "rows updated", not a total. */
   mode: 'full' | 'delta';
 }
@@ -93,7 +95,7 @@ export function useAtsSyncStatus(orgId: string | null | undefined, enabled: bool
       }
       const { data, error } = await supabase!
         .from('gh_sync_state')
-        .select('resource, status, rows_persisted, pages_fetched, completed_at, last_error, updated_at, sync_mode')
+        .select('resource, status, rows_persisted, pages_fetched, started_at, completed_at, last_error, updated_at, sync_mode')
         .eq('organization_id', orgId)
         .in('resource', DATA_RESOURCES as unknown as string[]);
       if (cancelled) return;
@@ -104,7 +106,7 @@ export function useAtsSyncStatus(orgId: string | null | undefined, enabled: bool
         timer = setTimeout(poll, POLL_IDLE_MS);
         return;
       }
-      const rows = (data as Array<{ resource: DataResource; status: string; rows_persisted: number; pages_fetched: number; completed_at: string | null; last_error: string | null; updated_at: string; sync_mode?: string | null }>);
+      const rows = (data as Array<{ resource: DataResource; status: string; rows_persisted: number; pages_fetched: number; started_at?: string | null; completed_at: string | null; last_error: string | null; updated_at: string; sync_mode?: string | null }>);
       const resources: AtsSyncResource[] = rows.map((r) => ({
         resource: r.resource,
         label: RESOURCE_LABEL[r.resource] ?? r.resource,
@@ -112,6 +114,7 @@ export function useAtsSyncStatus(orgId: string | null | undefined, enabled: bool
         rowsPersisted: r.rows_persisted ?? 0,
         pagesFetched: r.pages_fetched ?? 0,
         completedAt: r.completed_at ? new Date(r.completed_at) : null,
+        startedAt: r.started_at ? new Date(r.started_at) : null,
         mode: r.sync_mode === 'delta' ? 'delta' : 'full',
       }));
       const activeRow = rows

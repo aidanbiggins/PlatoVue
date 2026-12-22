@@ -35,6 +35,41 @@ describe('WhereToStartCard', () => {
   });
 });
 
+describe('WhereToStartCard with the first visit\'s roles', () => {
+  it('leads with the roles and keeps every pick-your-role link one click away', () => {
+    const onGo = jest.fn();
+    const onDismiss = jest.fn();
+    render(<WhereToStartCard onGo={onGo} onOpenFinder={jest.fn()} onDismiss={onDismiss} roles={<p>Roles panel</p>} />);
+    expect(screen.getByText('Roles panel')).toBeTruthy();
+    // Folded, not removed.
+    expect(screen.queryByRole('button', { name: 'Open req status' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'New here? Pick your role' }));
+    for (const role of ['TA leader', 'Recruiter', 'Hiring manager', 'Exec']) expect(screen.getByText(role)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open req status' }));
+    expect(onGo).toHaveBeenCalledWith({ kind: 'tab', tab: 'open-req-status' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Find any page/ })).toBeTruthy();
+  });
+
+  it('dismiss hides the whole card, roles and links', () => {
+    localStorage.setItem('platovue_where_to_start:u-1:org-a', 'pending');
+    function Shell() {
+      const whereToStart = useWhereToStart('u-1', 'org-a', false, true);
+      return whereToStart.show ? <WhereToStartCard onGo={jest.fn()} onOpenFinder={jest.fn()} onDismiss={whereToStart.dismiss} roles={<p>Roles panel</p>} /> : null;
+    }
+    render(<Shell />);
+    expect(screen.getByText('Roles panel')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss Where to start' }));
+    expect(screen.queryByTestId('where-to-start')).toBeNull();
+    expect(screen.queryByText('Roles panel')).toBeNull();
+  });
+
+  it('is hidden with its roles for a restricted member', () => {
+    render(<WhereToStartCard hidden onGo={jest.fn()} onOpenFinder={jest.fn()} onDismiss={jest.fn()} roles={<p>Roles panel</p>} />);
+    expect(screen.queryByText('Roles panel')).toBeNull();
+  });
+});
+
 describe('useWhereToStart', () => {
   it('is due after the first-run screen and shows once data arrives', () => {
     const { result, rerender } = renderHook(({ saw, data }) => useWhereToStart('u-1', 'org-a', saw, data), { initialProps: { saw: false, data: false } });

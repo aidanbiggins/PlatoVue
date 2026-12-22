@@ -699,7 +699,7 @@ it('opens Pipeline strength as a figure: the applications it is made from, with 
   expect(request.description).toMatch(/^1 of 1 active application for Engineer modeled/);
   expect(totalRows(request)).toBe(1);
   const summary = render(<>{request.summary}</>);
-  expect(summary.getByText(/Chance of enough accepted offers for the remaining openings: 42%, an uncalibrated planning estimate\./)).not.toBeNull();
+  expect(summary.getByText(/Chance of enough accepted offers for the remaining openings: 42%, a planning estimate\./)).not.toBeNull();
   expect(summary.getByText(/^Offer: ≈0\.3 more expected to arrive/)).not.toBeNull();
 });
 
